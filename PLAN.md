@@ -45,4 +45,4 @@ Status: `[x]` selesai · `[ ]` belum
 - [x] Build EXE (installer + portable)
 - [x] Build APK release (signed)
 - [x] README.md cara penggunaan
-- [ ] Repo GitHub + Release v1.0.0 (EXE + APK)
+- [x] Repo GitHub + Release v1.0.0 (EXE + APK) — https://github.com/teknisicilik/soundboard-streaming/releases/tag/v1.0.0
