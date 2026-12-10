@@ -1,0 +1,27 @@
+# Node / Electron
+node_modules/
+desktop/dist/
+desktop/vendor/
+*.log
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.kotlin/
+android/captures/
+.idea/
+*.iml
+
+# Signing — never commit
+android/keystore.properties
+android/keystore/
+*.jks
+*.keystore
+
+# OS
+.DS_Store
+Thumbs.db
+__pycache__/
+release/

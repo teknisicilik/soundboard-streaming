@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0f17" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="manifest" href="/manifest.json" />
+<link rel="icon" href="/icon.png" />
+<title>Soundboard Remote</title>
+<style>
+  :root { --bg:#0b0f17; --panel:#121826; --panel2:#182033; --line:#243049; --text:#e6ebf5; --muted:#8a96ad; --accent:#6366f1; --danger:#ef4444; --ok:#22c55e; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); background: var(--panel); border-bottom: 1px solid var(--line); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #6b7280; flex-shrink: 0; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.bad { background: var(--danger); }
+  #status { font-size: 13px; color: var(--muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  button { font: inherit; color: inherit; border: none; cursor: pointer; }
+  #stop { background: var(--danger); color: #fff; font-weight: 800; border-radius: 12px; padding: 10px 16px; letter-spacing: .5px; }
+  #stop:active { transform: scale(.95); }
+  .tabs { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; background: var(--panel); border-bottom: 1px solid var(--line); scrollbar-width: none; }
+  .tabs button { background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; white-space: nowrap; font-size: 14px; }
+  .tabs button.on { background: var(--accent); border-color: var(--accent); }
+  .vol { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 13px; color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--line); }
+  .vol input { flex: 1; accent-color: var(--accent); }
+  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-auto-rows: 96px; gap: 10px; padding: 12px; padding-bottom: 90px; }
+  .pad { --c:#3b82f6; position: relative; overflow: hidden; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 8px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--c) 60%, #0b0f17), color-mix(in srgb, var(--c) 25%, #0b0f17)); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); touch-action: manipulation; transition: transform .05s; }
+  .pad.down { transform: scale(.94); filter: brightness(1.2); }
+  .pad.playing { box-shadow: 0 0 0 2px var(--c), 0 0 20px color-mix(in srgb, var(--c) 70%, transparent); }
+  .pad .e { font-size: 30px; line-height: 1.1; }
+  .pad .n { font-weight: 600; font-size: 13px; line-height: 1.2; max-height: 2.4em; overflow: hidden; word-break: break-word; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .pad .p { position: absolute; left: 0; bottom: 0; height: 4px; background: #fff; width: 0; }
+  .center { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: var(--bg); }
+  .center input { font: inherit; font-size: 28px; letter-spacing: 8px; text-align: center; width: 220px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); }
+  .center button { background: var(--accent); padding: 12px 28px; border-radius: 12px; font-weight: 700; }
+  .hidden { display: none !important; }
+  .fab { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 12px 18px; box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 14px; }
+  .toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+  <header>
+    <span class="dot" id="dot"></span>
+    <span id="status">Menghubungkan…</span>
+    <button id="stop">■ STOP</button>
+  </header>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="vol">Master <input type="range" id="master" min="0" max="1.5" step="0.01" /><span id="mv">100%</span></div>
+  <main id="grid"></main>
+  <label class="fab" id="uploadFab">⤒ Kirim sound<input type="file" accept="audio/*" multiple id="file" class="hidden" /></label>
+
+  <div class="center hidden" id="pinBox">
+    <h2>Masukkan PIN</h2>
+    <div style="color:var(--muted)">PIN ada di aplikasi Soundboard Streaming di PC.</div>
+    <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off" />
+    <button id="pinGo">Hubungkan</button>
+  </div>
+  <div class="toast hidden" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const params = new URLSearchParams(location.search);
+  let pin = params.get('pin') || localStorage.getItem('sbs_pin') || '';
+  let ws = null, lib = { banks: [], sounds: [] }, bankId = localStorage.getItem('sbs_bank') || '';
+  let playing = new Map(); // id -> {pos, dur, loop, at}
+  let retry = 0, masterDragging = false;
+
+  function toast(msg) {
+    const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), 2500);
+  }
+  function setStatus(txt, cls) { $('#status').textContent = txt; $('#dot').className = 'dot ' + (cls || ''); }
+  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+  function connect() {
+    setStatus('Menghubungkan…');
+    ws = new WebSocket(`ws://${location.host}/ws`);
+    ws.onopen = () => send({ t: 'hello', pin, client: 'web', name: (navigator.userAgentData && navigator.userAgentData.platform) || 'Browser' });
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.t === 'welcome') { retry = 0; localStorage.setItem('sbs_pin', pin); $('#pinBox').classList.add('hidden'); setStatus('Terhubung ke ' + m.server, 'ok'); }
+      else if (m.t === 'error' && m.code === 'bad_pin') { pin = ''; localStorage.removeItem('sbs_pin'); $('#pinBox').classList.remove('hidden'); setStatus('PIN salah', 'bad'); }
+      else if (m.t === 'library') { lib = m; render(); setMaster(m.master); }
+      else if (m.t === 'master') setMaster(m.v);
+      else if (m.t === 'playing') {
+        const now = performance.now(); playing = new Map();
+        for (const i of m.items) playing.set(i.id, { ...i, at: now });
+        markPlaying();
+      }
+    };
+    ws.onclose = () => {
+      setStatus('Terputus — mencoba lagi…', 'bad');
+      if (!$('#pinBox').classList.contains('hidden')) return;
+      setTimeout(connect, Math.min(5000, 500 * ++retry));
+    };
+  }
+
+  function setMaster(v) { if (!masterDragging) $('#master').value = v; $('#mv').textContent = Math.round(v * 100) + '%'; }
+
+  function render() {
+    if (!lib.banks.some((b) => b.id === bankId)) bankId = lib.banks[0] ? lib.banks[0].id : '';
+    const tabs = $('#tabs'); tabs.innerHTML = '';
+    for (const b of lib.banks) {
+      const btn = document.createElement('button');
+      btn.textContent = b.name; if (b.id === bankId) btn.className = 'on';
+      btn.onclick = () => { bankId = b.id; localStorage.setItem('sbs_bank', bankId); render(); };
+      tabs.append(btn);
+    }
+    const grid = $('#grid'); grid.innerHTML = '';
+    for (const s of lib.sounds.filter((x) => x.bankId === bankId)) {
+      const pad = document.createElement('div');
+      pad.className = 'pad'; pad.dataset.id = s.id; pad.style.setProperty('--c', s.color);
+      pad.innerHTML = (s.emoji ? `<div class="e"></div>` : '') + `<div class="n"></div><div class="p"></div>`;
+      if (s.emoji) pad.querySelector('.e').textContent = s.emoji;
+      pad.querySelector('.n').textContent = s.name;
+      pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.classList.add('down'); send({ t: 'play', id: s.id }); if (navigator.vibrate) navigator.vibrate(12); });
+      const up = () => { if (!pad.classList.contains('down')) return; pad.classList.remove('down'); send({ t: 'release', id: s.id }); };
+      pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up); pad.addEventListener('pointerleave', up);
+      pad.addEventListener('contextmenu', (e) => e.preventDefault());
+      grid.append(pad);
+    }
+    markPlaying();
+  }
+
+  function markPlaying() {
+    for (const pad of document.querySelectorAll('.pad')) {
+      const on = playing.has(pad.dataset.id);
+      pad.classList.toggle('playing', on);
+      if (!on) pad.querySelector('.p').style.width = '0';
+    }
+  }
+
+  function tick() {
+    const now = performance.now();
+    for (const [id, p] of playing) {
+      const pad = document.querySelector(`.pad[data-id="${id}"]`); if (!pad) continue;
+      let pos = p.pos + (now - p.at) / 1000; if (p.loop) pos %= p.dur;
+      pad.querySelector('.p').style.width = Math.min(100, (pos / p.dur) * 100) + '%';
+    }
+    requestAnimationFrame(tick);
+  }
+
+  $('#stop').onclick = () => { send({ t: 'stopAll' }); if (navigator.vibrate) navigator.vibrate(30); };
+  const master = $('#master');
+  master.addEventListener('input', () => { masterDragging = true; $('#mv').textContent = Math.round(master.value * 100) + '%'; send({ t: 'master', v: +master.value }); });
+  master.addEventListener('change', () => { masterDragging = false; });
+  $('#pinGo').onclick = () => { pin = $('#pin').value.trim(); $('#pinBox').classList.add('hidden'); connect(); };
+  $('#file').addEventListener('change', async (e) => {
+    for (const f of e.target.files) {
+      toast('Mengirim ' + f.name + '…');
+      const r = await fetch(`/upload?name=${encodeURIComponent(f.name)}&bank=${encodeURIComponent(bankId)}`, { method: 'POST', headers: { 'X-Pin': pin }, body: f });
+      const j = await r.json().catch(() => ({}));
+      toast(j.ok ? '✔ ' + j.name + ' terkirim' : '✖ ' + (j.error || 'Gagal'));
+    }
+    e.target.value = '';
+  });
+
+  if (!pin && !['localhost', '127.0.0.1'].includes(location.hostname)) $('#pinBox').classList.remove('hidden');
+  else connect();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

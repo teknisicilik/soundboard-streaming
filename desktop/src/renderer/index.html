@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: data:;" />
+  <title>Soundboard Streaming</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="../../assets/icon.png" alt="" />
+      <div>
+        <strong>Soundboard Streaming</strong>
+        <span id="version" class="muted"></span>
+      </div>
+    </div>
+
+    <div class="chips">
+      <button class="chip" id="chipRemote" title="Hubungkan HP">
+        <span class="dot"></span><span class="label">Menunggu HP</span>
+      </button>
+      <button class="chip" id="chipUsb" title="Status USB">
+        <span class="dot"></span><span class="label">USB</span>
+      </button>
+      <button class="chip" id="chipObs" title="Status OBS">
+        <span class="dot"></span><span class="label">OBS</span>
+      </button>
+    </div>
+
+    <div class="master">
+      <span class="muted">Master</span>
+      <input type="range" id="master" min="0" max="1.5" step="0.01" />
+      <span id="masterVal" class="mono">100%</span>
+    </div>
+
+    <button class="btn danger big" id="stopAll" title="Stop semua sound (Ctrl+Alt+End)">■ STOP ALL</button>
+    <button class="btn icon" id="openSettings" title="Pengaturan">⚙</button>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="side-title">
+        <span>Bank</span>
+        <button class="btn small" id="addBank" title="Tambah bank">＋</button>
+      </div>
+      <ul id="banks" class="banks"></ul>
+
+      <div class="connect-card" id="connectCard">
+        <div class="cc-title">Hubungkan HP</div>
+        <img id="qrSmall" alt="QR" />
+        <div class="cc-row"><span class="muted">Alamat</span><span id="ccAddr" class="mono"></span></div>
+        <div class="cc-row"><span class="muted">PIN</span><span id="ccPin" class="mono pin"></span></div>
+        <div class="muted tiny">Scan dengan app Soundboard Remote, atau kamera HP untuk membuka web remote. Colok USB = langsung terhubung.</div>
+      </div>
+    </aside>
+
+    <main class="content" id="content">
+      <div class="toolbar">
+        <h1 id="bankTitle">Bank</h1>
+        <input type="search" id="search" placeholder="Cari sound…" />
+        <div class="spacer"></div>
+        <label class="muted tiny size-ctl">Ukuran
+          <input type="range" id="padSize" min="110" max="240" step="10" />
+        </label>
+        <button class="btn" id="importBtn">⤓ Import</button>
+      </div>
+
+      <div id="grid" class="grid"></div>
+
+      <div id="empty" class="empty hidden">
+        <div class="empty-icon">🎚️</div>
+        <h2>Belum ada sound di bank ini</h2>
+        <p class="muted">Seret file audio (mp3, wav, ogg, flac, m4a) atau folder ke jendela ini,<br />atau klik tombol di bawah.</p>
+        <div class="row">
+          <button class="btn primary" id="emptyImport">⤓ Import sound</button>
+          <button class="btn" id="emptySamples">🎁 Muat contoh sound</button>
+        </div>
+      </div>
+
+      <div id="dropOverlay" class="drop-overlay hidden"><div>Lepas untuk import ke bank ini</div></div>
+    </main>
+  </div>
+
+  <!-- Pad editor -->
+  <div class="modal hidden" id="editModal">
+    <div class="dialog">
+      <div class="dialog-head">
+        <h2>Edit pad</h2>
+        <button class="btn icon" data-close>✕</button>
+      </div>
+      <div class="dialog-body form">
+        <label>Nama <input id="edName" maxlength="60" /></label>
+        <div class="row2">
+          <label>Emoji / ikon <input id="edEmoji" maxlength="8" placeholder="😂" /></label>
+          <label>Warna
+            <div class="swatches" id="edColors"></div>
+          </label>
+        </div>
+        <label>Volume <span class="mono" id="edVolVal"></span>
+          <input type="range" id="edVolume" min="0" max="2" step="0.01" />
+        </label>
+        <label>Mode tombol
+          <select id="edMode">
+            <option value="restart">Restart — tekan lagi = mulai dari awal</option>
+            <option value="overlap">Overlap — tekan lagi = menumpuk</option>
+            <option value="toggle">Toggle — tekan lagi = stop</option>
+            <option value="loop">Loop — berulang sampai ditekan lagi</option>
+            <option value="hold">Hold — bunyi selama ditahan</option>
+          </select>
+        </label>
+        <div class="row2">
+          <label>Mulai dari (detik) <input type="number" id="edTrimStart" min="0" step="0.05" /></label>
+          <label>Berhenti di (detik, 0 = akhir) <input type="number" id="edTrimEnd" min="0" step="0.05" /></label>
+        </div>
+        <div class="row2">
+          <label>Fade in (detik) <input type="number" id="edFadeIn" min="0" max="30" step="0.05" /></label>
+          <label>Fade out (detik) <input type="number" id="edFadeOut" min="0" max="30" step="0.05" /></label>
+        </div>
+        <div class="row2">
+          <label>Hotkey global
+            <div class="hotkey-row">
+              <input id="edHotkey" readonly placeholder="Klik lalu tekan kombinasi" />
+              <button class="btn small" id="edHotkeyClear" type="button">Hapus</button>
+            </div>
+          </label>
+          <label>Pindah ke bank <select id="edBank"></select></label>
+        </div>
+        <label>Scene OBS saat diputar (opsional)
+          <select id="edObsScene"></select>
+        </label>
+        <div class="muted tiny" id="edInfo"></div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn danger" id="edDelete">Hapus</button>
+        <div class="spacer"></div>
+        <button class="btn" id="edPreview">▶ Coba</button>
+        <button class="btn primary" data-close>Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connect -->
+  <div class="modal hidden" id="connectModal">
+    <div class="dialog narrow">
+      <div class="dialog-head">
+        <h2>Hubungkan HP</h2>
+        <button class="btn icon" data-close>✕</button>
+      </div>
+      <div class="dialog-body connect">
+        <img id="qrBig" alt="QR" />
+        <div class="cc-row"><span class="muted">Alamat</span><span id="cmAddr" class="mono"></span></div>
+        <div class="cc-row"><span class="muted">PIN</span><span id="cmPin" class="mono pin"></span></div>
+        <div class="cc-row"><span class="muted">Web remote</span><a href="#" id="cmUrl" class="mono tiny"></a></div>
+        <ol class="steps">
+          <li><b>WiFi:</b> HP & PC di jaringan yang sama → buka app → <i>Cari otomatis</i> atau <i>Scan QR</i>.</li>
+          <li><b>USB:</b> aktifkan <i>USB debugging</i> di HP, colok kabel, izinkan di HP → app → <i>USB</i>.</li>
+          <li><b>Tanpa app:</b> scan QR dengan kamera HP → web remote terbuka di browser.</li>
+        </ol>
+        <div id="cmClients"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="modal hidden" id="settingsModal">
+    <div class="dialog wide">
+      <div class="dialog-head">
+        <h2>Pengaturan</h2>
+        <button class="btn icon" data-close>✕</button>
+      </div>
+      <div class="dialog-body form settings">
+        <section>
+          <h3>🎧 Output audio</h3>
+          <p class="muted tiny">Monitor = yang kamu dengar. Stream = device yang ditangkap OBS/Discord (mis. <b>CABLE Input (VB-Audio)</b>). Sound diputar ke keduanya sekaligus.</p>
+          <div class="out-row">
+            <label class="check"><input type="checkbox" id="stMonEnabled" /> Monitor</label>
+            <select id="stMonDevice"></select>
+            <input type="range" id="stMonVol" min="0" max="2" step="0.01" />
+            <span class="mono" id="stMonVolVal"></span>
+          </div>
+          <div class="out-row">
+            <label class="check"><input type="checkbox" id="stStrEnabled" /> Stream</label>
+            <select id="stStrDevice"></select>
+            <input type="range" id="stStrVol" min="0" max="2" step="0.01" />
+            <span class="mono" id="stStrVolVal"></span>
+          </div>
+          <div class="warn tiny" id="stOutWarn"></div>
+          <label class="check"><input type="checkbox" id="stNormalize" /> Samakan kerasnya semua sound (normalisasi otomatis)</label>
+        </section>
+
+        <section>
+          <h3>🎙️ Mic passthrough</h3>
+          <p class="muted tiny">Gabungkan mic ke output Stream, jadi Discord/game mendengar suara kamu + soundboard dari satu device (set mic Discord ke <b>CABLE Output</b>).</p>
+          <div class="out-row">
+            <label class="check"><input type="checkbox" id="stMicEnabled" /> Aktif</label>
+            <select id="stMicDevice"></select>
+            <input type="range" id="stMicVol" min="0" max="2" step="0.01" />
+            <span class="mono" id="stMicVolVal"></span>
+          </div>
+          <div class="warn tiny" id="stMicWarn"></div>
+        </section>
+
+        <section>
+          <h3>📱 Remote</h3>
+          <div class="row2">
+            <label>PIN
+              <div class="hotkey-row"><input id="stPin" readonly class="mono" /><button class="btn small" id="stPinRegen" type="button">Buat baru</button></div>
+            </label>
+            <label>Alamat IP yang ditampilkan <select id="stHost"></select></label>
+          </div>
+          <div class="muted tiny">Port server: <span class="mono" id="stPort"></span> (TCP) · discovery <span class="mono">4461</span> (UDP). Izinkan aplikasi di Windows Firewall untuk jaringan <b>Private</b>.</div>
+          <div id="stServerErr" class="warn tiny"></div>
+          <h4>USB</h4>
+          <div id="stAdb" class="adb-list"></div>
+        </section>
+
+        <section>
+          <h3>🎬 OBS</h3>
+          <p class="muted tiny">OBS → Tools → WebSocket Server Settings → aktifkan. Pad bisa mengganti scene, dan judul sound bisa tampil di source Text.</p>
+          <label class="check"><input type="checkbox" id="stObsEnabled" /> Hubungkan ke OBS</label>
+          <div class="row2">
+            <label>URL <input id="stObsUrl" placeholder="ws://127.0.0.1:4455" /></label>
+            <label>Password <input id="stObsPass" type="password" /></label>
+          </div>
+          <label>Source Text untuk "now playing" <select id="stObsText"></select></label>
+          <div class="tiny" id="stObsStatus"></div>
+        </section>
+
+        <section>
+          <h3>⌨️ Umum</h3>
+          <label>Hotkey STOP ALL
+            <div class="hotkey-row"><input id="stStopHotkey" readonly /><button class="btn small" id="stStopHotkeyClear" type="button">Hapus</button></div>
+          </label>
+          <label class="check"><input type="checkbox" id="stTray" /> Tutup jendela = tetap jalan di system tray</label>
+          <div class="warn tiny" id="stHotkeyWarn"></div>
+          <div class="row">
+            <button class="btn" id="stSamples" type="button">🎁 Muat contoh sound</button>
+            <button class="btn" id="stDataDir" type="button">📂 Buka folder data</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

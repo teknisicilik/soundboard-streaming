@@ -1,0 +1,798 @@
+'use strict';
+/* global sb, AudioEngine */
+
+const $ = (sel) => document.querySelector(sel);
+const PALETTE = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b'];
+const MODE_ICON = { overlap: '⧉', restart: '↺', toggle: '⏯', loop: '🔁', hold: '✋' };
+
+const state = {
+  lib: null,
+  status: null,
+  bankId: localStorage.getItem('bankId') || '',
+  search: '',
+  editingId: null,
+  devices: { out: [], in: [] },
+  lastQr: '',
+  lastSettingsKey: '',
+  playing: new Set(),
+};
+
+let engine;
+
+// ---------------------------------------------------------------------------
+// helpers
+function el(tag, attrs = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) {
+    if (c == null) continue;
+    e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+
+function toast(msg, err) {
+  const t = el('div', { class: 'toast' + (err ? ' err' : '') }, msg);
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), err ? 6000 : 3500);
+}
+
+function fmtTime(sec) {
+  sec = Math.max(0, sec || 0);
+  if (sec < 10) return sec.toFixed(1) + 's';
+  if (sec < 60) return Math.floor(sec) + 's';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function pct(v) {
+  return Math.round(v * 100) + '%';
+}
+
+function debounce(fn, ms) {
+  let t;
+  return (...a) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...a), ms);
+  };
+}
+
+function settings() {
+  return state.lib.settings;
+}
+
+function currentBank() {
+  const banks = state.lib.banks;
+  return banks.find((b) => b.id === state.bankId) || banks[0];
+}
+
+// Electron accelerator from a keydown event. Returns null for modifier-only presses.
+function accelFromEvent(e) {
+  const map = {
+    Space: 'Space', Enter: 'Enter', Tab: 'Tab', Backspace: 'Backspace', Delete: 'Delete', Insert: 'Insert',
+    Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown', ArrowUp: 'Up', ArrowDown: 'Down',
+    ArrowLeft: 'Left', ArrowRight: 'Right', NumpadAdd: 'numadd', NumpadSubtract: 'numsub',
+    NumpadMultiply: 'nummult', NumpadDivide: 'numdiv', NumpadDecimal: 'numdec', NumpadEnter: 'Enter',
+    Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',',
+    Period: '.', Slash: '/', Backslash: '\\', Backquote: '`', PrintScreen: 'PrintScreen', Pause: 'Pause',
+    ScrollLock: 'Scrolllock',
+  };
+  const code = e.code;
+  let key = null;
+  let standalone = false;
+  if (/^Key[A-Z]$/.test(code)) key = code.slice(3);
+  else if (/^Digit\d$/.test(code)) key = code.slice(5);
+  else if (/^Numpad\d$/.test(code)) { key = 'num' + code.slice(6); standalone = true; }
+  else if (/^F\d{1,2}$/.test(code)) { key = code; standalone = true; }
+  else if (map[code]) { key = map[code]; standalone = /^(num|Pause|Scrolllock|PrintScreen|Insert|Home|End|PageUp|PageDown)/.test(key); }
+  if (!key) return null;
+  const mods = [];
+  if (e.ctrlKey) mods.push('Ctrl');
+  if (e.altKey) mods.push('Alt');
+  if (e.shiftKey) mods.push('Shift');
+  if (e.metaKey) mods.push('Super');
+  if (!mods.length && !standalone) return { error: 'Tambahkan Ctrl/Alt/Shift, atau pakai F1–F24 / Numpad' };
+  return { accel: [...mods, key].join('+') };
+}
+
+function attachHotkeyCapture(input, onSet) {
+  input.addEventListener('focus', () => {
+    input.classList.add('capturing');
+    input.dataset.prev = input.value;
+    input.value = 'Tekan kombinasi tombol…';
+    sb.suspendHotkeys(true);
+  });
+  input.addEventListener('blur', () => {
+    input.classList.remove('capturing');
+    if (input.value === 'Tekan kombinasi tombol…') input.value = input.dataset.prev || '';
+    sb.suspendHotkeys(false);
+  });
+  input.addEventListener('keydown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.code === 'Escape') return input.blur();
+    const r = accelFromEvent(e);
+    if (!r) return;
+    if (r.error) {
+      input.value = r.error;
+      return;
+    }
+    input.value = r.accel;
+    input.dataset.prev = r.accel;
+    onSet(r.accel);
+    input.blur();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// banks
+function renderBanks() {
+  const ul = $('#banks');
+  ul.innerHTML = '';
+  const bank = currentBank();
+  for (const b of state.lib.banks) {
+    const count = state.lib.sounds.filter((s) => s.bankId === b.id).length;
+    const li = el('li', { class: b.id === bank.id && !state.search ? 'active' : '', 'data-id': b.id },
+      el('span', { class: 'bdot', style: `background:${b.color}` }),
+      el('span', { class: 'bname' }, b.name),
+      el('span', { class: 'bcount' }, count),
+      el('button', { class: 'btn small bedit', title: 'Ubah nama / hapus', onclick: (e) => { e.stopPropagation(); bankMenu(b, li); } }, '✎'),
+    );
+    li.addEventListener('click', () => selectBank(b.id));
+    li.addEventListener('dblclick', () => renameBank(b, li));
+    // drop pads onto banks to move them
+    li.addEventListener('dragover', (e) => {
+      if (e.dataTransfer.types.includes('text/sb-sound') || e.dataTransfer.types.includes('Files')) {
+        e.preventDefault();
+        li.classList.add('drop');
+      }
+    });
+    li.addEventListener('dragleave', () => li.classList.remove('drop'));
+    li.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      li.classList.remove('drop');
+      const id = e.dataTransfer.getData('text/sb-sound');
+      if (id) return sb.mutate('updateSound', id, { bankId: b.id });
+      await importFiles(e.dataTransfer.files, b.id);
+    });
+    ul.append(li);
+  }
+  $('#bankTitle').textContent = state.search ? `Hasil cari "${state.search}"` : bank.name;
+}
+
+function selectBank(id) {
+  state.bankId = id;
+  localStorage.setItem('bankId', id);
+  if (state.search) {
+    state.search = '';
+    $('#search').value = '';
+  }
+  renderBanks();
+  renderGrid();
+}
+
+function renameBank(b, li) {
+  const input = el('input', { value: b.name, maxlength: 40 });
+  const name = li.querySelector('.bname');
+  name.replaceWith(input);
+  input.focus();
+  input.select();
+  const done = (save) => {
+    if (save && input.value.trim()) sb.mutate('updateBank', b.id, { name: input.value.trim() });
+    else renderBanks();
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') done(true);
+    if (e.key === 'Escape') done(false);
+  });
+  input.addEventListener('blur', () => done(true));
+}
+
+function bankMenu(b, li) {
+  const choice = prompt(`Bank "${b.name}"\n\nKetik nama baru untuk mengganti nama,\natau ketik HAPUS untuk menghapus bank beserta semua sound-nya.`, b.name);
+  if (choice == null) return;
+  if (choice.trim().toUpperCase() === 'HAPUS') {
+    if (state.lib.banks.length <= 1) return toast('Minimal harus ada satu bank', true);
+    sb.mutate('deleteBank', b.id);
+    return;
+  }
+  if (choice.trim()) sb.mutate('updateBank', b.id, { name: choice.trim() });
+}
+
+// ---------------------------------------------------------------------------
+// pads
+function visibleSounds() {
+  if (state.search) {
+    const q = state.search.toLowerCase();
+    return state.lib.sounds.filter((s) => s.name.toLowerCase().includes(q));
+  }
+  const bank = currentBank();
+  return state.lib.sounds.filter((s) => s.bankId === bank.id);
+}
+
+function renderGrid() {
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  const list = visibleSounds();
+  $('#empty').classList.toggle('hidden', list.length > 0 || !!state.search);
+  for (const s of list) grid.append(padEl(s));
+}
+
+function padTime(s) {
+  if (!s.duration) return '';
+  const end = s.trimEnd > 0 ? Math.min(s.trimEnd, s.duration) : s.duration;
+  return fmtTime(Math.max(0, end - s.trimStart));
+}
+
+function padEl(s) {
+  const pad = el('div', {
+    class: 'pad' + (state.playing.has(s.id) ? ' playing' : ''),
+    'data-id': s.id,
+    draggable: 'true',
+    title: `${s.name}\nKlik kanan = edit · seret = pindah urutan / bank`,
+    style: `--c:${s.color}`,
+  },
+  el('div', { class: 'meta' },
+    el('span', { title: 'Mode: ' + s.mode }, MODE_ICON[s.mode] || ''),
+    s.hotkey ? el('span', { class: 'hk' }, s.hotkey) : null),
+  s.emoji ? el('div', { class: 'emoji' }, s.emoji) : null,
+  el('div', { class: 'name' + (s.volume === 0 ? ' vol0' : '') }, s.name),
+  el('div', { class: 'time', 'data-idle': padTime(s) }, padTime(s)),
+  el('button', { class: 'edit', title: 'Edit', onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); openEditor(s.id); } }, '⋯'),
+  el('div', { class: 'prog' }));
+
+  pad.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    pad.classList.add('pressed');
+    engine.press(s.id);
+  });
+  const up = () => {
+    if (!pad.classList.contains('pressed')) return;
+    pad.classList.remove('pressed');
+    engine.release(s.id);
+  };
+  pad.addEventListener('pointerup', up);
+  pad.addEventListener('pointerleave', up);
+  pad.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    openEditor(s.id);
+  });
+
+  pad.addEventListener('dragstart', (e) => {
+    engine.stop(s.id, true);
+    e.dataTransfer.setData('text/sb-sound', s.id);
+    e.dataTransfer.effectAllowed = 'move';
+    pad.classList.add('dragging');
+  });
+  pad.addEventListener('dragend', () => pad.classList.remove('dragging'));
+  pad.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer.types.includes('text/sb-sound')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    pad.classList.add('drop-before');
+  });
+  pad.addEventListener('dragleave', () => pad.classList.remove('drop-before'));
+  pad.addEventListener('drop', (e) => {
+    const id = e.dataTransfer.getData('text/sb-sound');
+    pad.classList.remove('drop-before');
+    if (!id) return;
+    e.preventDefault();
+    e.stopPropagation();
+    sb.mutate('moveSound', id, s.id);
+  });
+  return pad;
+}
+
+function onPlayingChange(items) {
+  const now = new Set(items.map((i) => i.id));
+  for (const pad of document.querySelectorAll('.pad')) {
+    const on = now.has(pad.dataset.id);
+    pad.classList.toggle('playing', on);
+    if (!on) {
+      pad.querySelector('.prog').style.width = '0';
+      const time = pad.querySelector('.time');
+      time.textContent = time.dataset.idle || '';
+    }
+  }
+  state.playing = now;
+}
+
+function animate() {
+  for (const id of state.playing) {
+    const pad = document.querySelector(`.pad[data-id="${id}"]`);
+    if (!pad) continue;
+    const p = engine.progress(id);
+    if (!p) continue;
+    pad.querySelector('.prog').style.width = (p.dur ? (p.pos / p.dur) * 100 : 0) + '%';
+    pad.querySelector('.time').textContent = p.loop ? '🔁 ' + fmtTime(p.pos) : fmtTime(p.dur - p.pos);
+  }
+  requestAnimationFrame(animate);
+}
+
+// ---------------------------------------------------------------------------
+// import
+async function importFiles(fileList, bankId) {
+  const paths = [...fileList].map((f) => sb.pathForFile(f)).filter(Boolean);
+  if (!paths.length) return;
+  const res = await sb.importPaths(paths, bankId || currentBank().id);
+  reportImport(res);
+}
+
+function reportImport(res) {
+  if (res.imported.length) toast(`${res.imported.length} sound diimport`);
+  if (res.errors.length) toast(`Gagal: ${res.errors.slice(0, 3).join(' · ')}${res.errors.length > 3 ? ' …' : ''}`, true);
+}
+
+async function loadSamples() {
+  const res = await sb.importSamples();
+  reportImport(res);
+  const last = state.lib.banks[state.lib.banks.length - 1];
+  if (res.imported.length && last) selectBank(last.id);
+}
+
+function setupDrop() {
+  const content = $('#content');
+  let depth = 0;
+  content.addEventListener('dragenter', (e) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    depth++;
+    $('#dropOverlay').classList.remove('hidden');
+  });
+  content.addEventListener('dragleave', (e) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    depth = Math.max(0, depth - 1);
+    if (!depth) $('#dropOverlay').classList.add('hidden');
+  });
+  content.addEventListener('dragover', (e) => {
+    if (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('text/sb-sound')) e.preventDefault();
+  });
+  content.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    depth = 0;
+    $('#dropOverlay').classList.add('hidden');
+    const id = e.dataTransfer.getData('text/sb-sound');
+    if (id) return sb.mutate('moveSound', id, null);
+    await importFiles(e.dataTransfer.files);
+  });
+  // Don't let a stray drop navigate the window.
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => e.preventDefault());
+}
+
+// ---------------------------------------------------------------------------
+// editor
+function openModal(id) {
+  $(id).classList.remove('hidden');
+}
+function closeModal(modal) {
+  modal.classList.add('hidden');
+  if (modal.id === 'editModal') state.editingId = null;
+}
+
+function openEditor(id) {
+  state.editingId = id;
+  fillEditor(true);
+  openModal('#editModal');
+}
+
+function fillEditor(force) {
+  const s = state.lib.sounds.find((x) => x.id === state.editingId);
+  if (!s) {
+    closeModal($('#editModal'));
+    return;
+  }
+  const set = (sel, v) => {
+    const e = $(sel);
+    if (force || document.activeElement !== e) e.value = v;
+  };
+  set('#edName', s.name);
+  set('#edEmoji', s.emoji);
+  set('#edVolume', s.volume);
+  $('#edVolVal').textContent = pct(s.volume);
+  set('#edMode', s.mode);
+  set('#edTrimStart', s.trimStart);
+  set('#edTrimEnd', s.trimEnd);
+  set('#edFadeIn', s.fadeIn);
+  set('#edFadeOut', s.fadeOut);
+  if (document.activeElement !== $('#edHotkey')) $('#edHotkey').value = s.hotkey;
+
+  const colors = $('#edColors');
+  colors.innerHTML = '';
+  for (const c of PALETTE) {
+    colors.append(el('button', { type: 'button', class: c === s.color ? 'sel' : '', style: `background:${c}`, onclick: () => upd({ color: c }) }));
+  }
+  const custom = el('input', { type: 'color', value: s.color, title: 'Warna lain' });
+  custom.addEventListener('change', () => upd({ color: custom.value }));
+  colors.append(custom);
+
+  const bankSel = $('#edBank');
+  bankSel.innerHTML = '';
+  for (const b of state.lib.banks) bankSel.append(el('option', { value: b.id, selected: b.id === s.bankId }, b.name));
+
+  const scenes = (state.status && state.status.obs.scenes) || [];
+  const sceneSel = $('#edObsScene');
+  sceneSel.innerHTML = '';
+  sceneSel.append(el('option', { value: '' }, scenes.length ? '— tidak ganti scene —' : '— OBS belum terhubung —'));
+  for (const sc of scenes) sceneSel.append(el('option', { value: sc, selected: sc === s.obsScene }, sc));
+  if (s.obsScene && !scenes.includes(s.obsScene)) sceneSel.append(el('option', { value: s.obsScene, selected: true }, s.obsScene + ' (offline)'));
+
+  const gainDb = s.gain ? (20 * Math.log10(s.gain)).toFixed(1) : '–';
+  $('#edInfo').textContent = `Durasi ${s.duration ? s.duration.toFixed(2) + ' dtk' : '…'} · normalisasi ${gainDb} dB · file ${s.file}`;
+}
+
+function upd(patch) {
+  if (state.editingId) sb.mutate('updateSound', state.editingId, patch);
+}
+const updSlow = debounce(upd, 120);
+
+function setupEditor() {
+  $('#edName').addEventListener('input', (e) => updSlow({ name: e.target.value }));
+  $('#edEmoji').addEventListener('input', (e) => updSlow({ emoji: e.target.value }));
+  $('#edVolume').addEventListener('input', (e) => {
+    $('#edVolVal').textContent = pct(+e.target.value);
+    updSlow({ volume: +e.target.value });
+  });
+  $('#edMode').addEventListener('change', (e) => upd({ mode: e.target.value }));
+  for (const [sel, key] of [['#edTrimStart', 'trimStart'], ['#edTrimEnd', 'trimEnd'], ['#edFadeIn', 'fadeIn'], ['#edFadeOut', 'fadeOut']]) {
+    $(sel).addEventListener('input', (e) => updSlow({ [key]: +e.target.value || 0 }));
+  }
+  $('#edBank').addEventListener('change', (e) => upd({ bankId: e.target.value }));
+  $('#edObsScene').addEventListener('change', (e) => upd({ obsScene: e.target.value }));
+  attachHotkeyCapture($('#edHotkey'), (accel) => {
+    const clash = state.lib.sounds.find((x) => x.hotkey === accel && x.id !== state.editingId);
+    if (clash) toast(`Hotkey ${accel} juga dipakai "${clash.name}"`, true);
+    upd({ hotkey: accel });
+  });
+  $('#edHotkeyClear').addEventListener('click', () => {
+    $('#edHotkey').value = '';
+    upd({ hotkey: '' });
+  });
+  $('#edPreview').addEventListener('click', () => engine.press(state.editingId));
+  $('#edDelete').addEventListener('click', () => {
+    const s = state.lib.sounds.find((x) => x.id === state.editingId);
+    if (s && confirm(`Hapus "${s.name}" dari soundboard?`)) {
+      engine.stop(s.id, true);
+      sb.mutate('deleteSound', s.id);
+      closeModal($('#editModal'));
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// settings
+async function loadDevices() {
+  let list = await navigator.mediaDevices.enumerateDevices();
+  if (list.some((d) => !d.label)) {
+    // Labels are only exposed once media permission has been used.
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      s.getTracks().forEach((t) => t.stop());
+      list = await navigator.mediaDevices.enumerateDevices();
+    } catch { /* no mic: labels may stay generic */ }
+  }
+  const fix = (d, i, kind) => ({ id: d.deviceId, label: d.label || `${kind} ${i + 1}` });
+  state.devices.out = list.filter((d) => d.kind === 'audiooutput' && d.deviceId !== 'communications').map((d, i) => fix(d, i, 'Output'));
+  state.devices.in = list.filter((d) => d.kind === 'audioinput' && d.deviceId !== 'communications').map((d, i) => fix(d, i, 'Input'));
+}
+
+function fillDeviceSelect(sel, devices, value, emptyLabel) {
+  sel.innerHTML = '';
+  if (emptyLabel) sel.append(el('option', { value: '' }, emptyLabel));
+  for (const d of devices) {
+    const label = d.id === 'default' ? 'Default Windows — ' + d.label.replace(/^Default - /, '') : d.label;
+    sel.append(el('option', { value: d.id, selected: d.id === value }, label));
+  }
+  if (value && !devices.some((d) => d.id === value)) sel.append(el('option', { value, selected: true }, '(device tidak terhubung)'));
+}
+
+async function openSettings() {
+  await loadDevices();
+  fillSettings(true);
+  openModal('#settingsModal');
+}
+
+function fillSettings(force) {
+  const st = settings();
+  const set = (sel, v, prop = 'value') => {
+    const e = $(sel);
+    if (force || document.activeElement !== e) e[prop] = v;
+  };
+  if (force) {
+    fillDeviceSelect($('#stMonDevice'), state.devices.out, st.monitor.deviceId);
+    fillDeviceSelect($('#stStrDevice'), state.devices.out, st.stream.deviceId, '— pilih device stream —');
+    fillDeviceSelect($('#stMicDevice'), state.devices.in, st.mic.deviceId);
+  }
+  set('#stMonEnabled', st.monitor.enabled, 'checked');
+  set('#stStrEnabled', st.stream.enabled, 'checked');
+  set('#stMicEnabled', st.mic.enabled, 'checked');
+  set('#stMonVol', st.monitor.volume);
+  set('#stStrVol', st.stream.volume);
+  set('#stMicVol', st.mic.volume);
+  $('#stMonVolVal').textContent = pct(st.monitor.volume);
+  $('#stStrVolVal').textContent = pct(st.stream.volume);
+  $('#stMicVolVal').textContent = pct(st.mic.volume);
+  set('#stNormalize', st.normalize, 'checked');
+  set('#stTray', st.closeToTray, 'checked');
+  set('#stPin', st.pin);
+  set('#stStopHotkey', st.stopAllHotkey);
+  set('#stObsEnabled', st.obs.enabled, 'checked');
+  set('#stObsUrl', st.obs.url);
+  set('#stObsPass', st.obs.password);
+
+  const es = engine.status();
+  const warns = [];
+  if (es.monitor.error) warns.push('Monitor: ' + es.monitor.error);
+  if (es.stream.error) warns.push('Stream: ' + es.stream.error);
+  if (es.stream.duplicate) warns.push('Device Stream sama dengan Monitor — sound hanya diputar sekali (tidak dobel).');
+  if (st.stream.enabled && !st.stream.deviceId) warns.push('Pilih device untuk output Stream.');
+  $('#stOutWarn').textContent = warns.join(' · ');
+  $('#stMicWarn').textContent = es.micError;
+
+  if (state.status) fillStatusSettings();
+}
+
+function fillStatusSettings() {
+  const { server, adb, obs } = state.status;
+  const st = settings();
+  $('#stPort').textContent = server.port;
+  $('#stServerErr').textContent = server.error || '';
+  const hostSel = $('#stHost');
+  if (document.activeElement !== hostSel) {
+    hostSel.innerHTML = '';
+    hostSel.append(el('option', { value: '' }, `Otomatis (${server.addresses[0] ? server.addresses[0].address : '-'})`));
+    for (const a of server.addresses) hostSel.append(el('option', { value: a.address, selected: a.address === st.preferredHost }, `${a.address} — ${a.name}`));
+  }
+
+  const adbBox = $('#stAdb');
+  adbBox.innerHTML = '';
+  if (!adb.available) {
+    adbBox.append(el('div', { class: 'warn tiny' }, 'adb tidak ditemukan — mode USB tidak tersedia.'));
+  } else if (!adb.devices.length) {
+    adbBox.append(el('div', { class: 'muted tiny' }, 'Belum ada HP lewat USB. Aktifkan Opsi Developer → USB debugging, lalu colok kabel.'));
+  }
+  for (const d of adb.devices) {
+    let txt;
+    if (d.state === 'unauthorized') txt = '⚠ Izinkan "USB debugging" di layar HP';
+    else if (d.state !== 'device') txt = d.state;
+    else if (d.reversed) txt = '✔ Siap — pilih USB di app';
+    else txt = '✖ ' + (d.error || 'gagal adb reverse');
+    adbBox.append(el('div', { class: 'dev' },
+      el('span', {}, `${d.model || 'Android'} `, el('span', { class: 'muted mono tiny' }, d.serial)),
+      el('span', { class: 'row' }, el('span', { class: 'tiny' }, txt),
+        d.state === 'device' ? el('button', { class: 'btn small', onclick: () => sb.adbLaunch(d.serial).then((r) => toast(r.ok ? 'App dibuka di HP' : 'App belum terpasang di HP', !r.ok)) }, 'Buka app di HP') : null)));
+  }
+
+  const txtSel = $('#stObsText');
+  if (document.activeElement !== txtSel) {
+    txtSel.innerHTML = '';
+    txtSel.append(el('option', { value: '' }, '— tidak dipakai —'));
+    for (const n of obs.textSources) txtSel.append(el('option', { value: n, selected: n === st.obs.nowPlayingSource }, n));
+    if (st.obs.nowPlayingSource && !obs.textSources.includes(st.obs.nowPlayingSource)) {
+      txtSel.append(el('option', { value: st.obs.nowPlayingSource, selected: true }, st.obs.nowPlayingSource));
+    }
+  }
+  const obsTxt = { off: 'Tidak aktif', connecting: 'Menghubungkan…', connected: `✔ Terhubung · ${obs.scenes.length} scene`, error: '✖ ' + obs.error };
+  $('#stObsStatus').textContent = obsTxt[obs.state] || obs.state;
+  $('#stObsStatus').className = 'tiny ' + (obs.state === 'error' ? 'warn' : 'muted');
+}
+
+function setupSettings() {
+  const save = (patch) => sb.updateSettings(patch);
+  const saveSlow = debounce(save, 150);
+  $('#stMonEnabled').addEventListener('change', (e) => save({ monitor: { enabled: e.target.checked } }));
+  $('#stStrEnabled').addEventListener('change', (e) => save({ stream: { enabled: e.target.checked } }));
+  $('#stMicEnabled').addEventListener('change', (e) => save({ mic: { enabled: e.target.checked } }));
+  $('#stMonDevice').addEventListener('change', (e) => save({ monitor: { deviceId: e.target.value } }));
+  $('#stStrDevice').addEventListener('change', (e) => save({ stream: { deviceId: e.target.value, enabled: !!e.target.value } }));
+  $('#stMicDevice').addEventListener('change', (e) => save({ mic: { deviceId: e.target.value } }));
+  for (const [sel, key, lbl] of [['#stMonVol', 'monitor', '#stMonVolVal'], ['#stStrVol', 'stream', '#stStrVolVal'], ['#stMicVol', 'mic', '#stMicVolVal']]) {
+    $(sel).addEventListener('input', (e) => {
+      $(lbl).textContent = pct(+e.target.value);
+      saveSlow({ [key]: { volume: +e.target.value } });
+    });
+  }
+  $('#stNormalize').addEventListener('change', (e) => save({ normalize: e.target.checked }));
+  $('#stTray').addEventListener('change', (e) => save({ closeToTray: e.target.checked }));
+  $('#stHost').addEventListener('change', (e) => save({ preferredHost: e.target.value }));
+  $('#stPinRegen').addEventListener('click', async () => {
+    if (!confirm('Buat PIN baru? HP yang terhubung lewat WiFi harus memasukkan PIN baru.')) return;
+    await sb.regeneratePin();
+  });
+  attachHotkeyCapture($('#stStopHotkey'), (accel) => save({ stopAllHotkey: accel }));
+  $('#stStopHotkeyClear').addEventListener('click', () => save({ stopAllHotkey: '' }));
+  $('#stObsEnabled').addEventListener('change', (e) => save({ obs: { enabled: e.target.checked } }));
+  $('#stObsUrl').addEventListener('change', (e) => save({ obs: { url: e.target.value.trim() } }));
+  $('#stObsPass').addEventListener('change', (e) => save({ obs: { password: e.target.value } }));
+  $('#stObsText').addEventListener('change', (e) => save({ obs: { nowPlayingSource: e.target.value } }));
+  $('#stSamples').addEventListener('click', async () => {
+    closeModal($('#settingsModal'));
+    await loadSamples();
+  });
+  $('#stDataDir').addEventListener('click', () => sb.openDataDir());
+  navigator.mediaDevices.addEventListener('devicechange', async () => {
+    await loadDevices();
+    if (!$('#settingsModal').classList.contains('hidden')) fillSettings(true);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// status
+async function renderStatus() {
+  const { server, adb, obs } = state.status;
+  const chip = (id, cls, label) => {
+    const c = $(id);
+    c.className = 'chip ' + cls;
+    c.querySelector('.label').textContent = label;
+  };
+  const n = server.clients.length;
+  if (server.error) chip('#chipRemote', 'err', server.error);
+  else chip('#chipRemote', n ? 'ok' : '', n ? `${n} remote terhubung` : 'Menunggu HP');
+
+  const ready = adb.devices.filter((d) => d.state === 'device' && d.reversed);
+  const unauth = adb.devices.some((d) => d.state === 'unauthorized');
+  if (!adb.available) chip('#chipUsb', 'err', 'USB: adb tidak ada');
+  else if (ready.length) chip('#chipUsb', 'ok', `USB: ${ready[0].model || ready[0].serial}`);
+  else if (unauth) chip('#chipUsb', 'warn', 'USB: izinkan di HP');
+  else chip('#chipUsb', '', 'USB: tidak ada HP');
+
+  const obsMap = { off: ['', 'OBS: mati'], connecting: ['warn', 'OBS: menghubungkan'], connected: ['ok', 'OBS: terhubung'], error: ['err', 'OBS: gagal'] };
+  const [oc, ol] = obsMap[obs.state] || ['', 'OBS'];
+  chip('#chipObs', oc, ol);
+
+  $('#ccAddr').textContent = `${server.host}:${server.port}`;
+  $('#cmAddr').textContent = `${server.host}:${server.port}`;
+  $('#ccPin').textContent = server.pin;
+  $('#cmPin').textContent = server.pin;
+  $('#cmUrl').textContent = server.url;
+  if (server.url !== state.lastQr) {
+    state.lastQr = server.url;
+    const data = await sb.qr(server.url);
+    $('#qrSmall').src = data;
+    $('#qrBig').src = data;
+  }
+  const cl = $('#cmClients');
+  cl.innerHTML = '';
+  if (n) cl.append(el('h4', {}, 'Terhubung:'));
+  for (const c of server.clients) cl.append(el('div', { class: 'client' }, c.usb ? '🔌' : '📶', c.name, el('span', { class: 'muted tiny' }, c.kind)));
+
+  if (!$('#settingsModal').classList.contains('hidden')) fillStatusSettings();
+}
+
+// ---------------------------------------------------------------------------
+// library updates
+async function applyLibrary(lib) {
+  state.lib = lib;
+  if (!lib.banks.some((b) => b.id === state.bankId)) state.bankId = lib.banks[0].id;
+  const st = lib.settings;
+  const key = JSON.stringify([st.monitor, st.stream, st.mic, st.normalize]);
+  if (key !== state.lastSettingsKey) {
+    state.lastSettingsKey = key;
+    await engine.configure(st);
+  } else {
+    engine.settings = st;
+    engine.applyVolumes();
+  }
+  engine.setLibrary(lib.sounds);
+  if (document.activeElement !== $('#master')) $('#master').value = st.masterVolume;
+  $('#masterVal').textContent = pct(st.masterVolume);
+  renderBanks();
+  renderGrid();
+  if (state.editingId) fillEditor(false);
+  if (!$('#settingsModal').classList.contains('hidden')) fillSettings(false);
+}
+
+// ---------------------------------------------------------------------------
+async function main() {
+  const init = await sb.init();
+  $('#version').textContent = 'v' + init.version;
+
+  const pending = new Map();
+  const flushAnalyzed = debounce(() => {
+    const patches = [...pending.entries()].map(([id, p]) => ({ id, ...p }));
+    pending.clear();
+    sb.mutate('patchSounds', patches);
+  }, 400);
+
+  engine = new AudioEngine({
+    readSound: (id) => sb.readSound(id),
+    onState: (items) => {
+      sb.engineState(items);
+      onPlayingChange(items);
+    },
+    onStarted: (id) => sb.engineStarted(id),
+    onAnalyzed: (id, patch) => {
+      pending.set(id, patch);
+      flushAnalyzed();
+    },
+  });
+
+  const size = +localStorage.getItem('padSize') || 150;
+  document.documentElement.style.setProperty('--pad', size + 'px');
+  $('#padSize').value = size;
+  $('#padSize').addEventListener('input', (e) => {
+    document.documentElement.style.setProperty('--pad', e.target.value + 'px');
+    localStorage.setItem('padSize', e.target.value);
+  });
+
+  state.status = init.status;
+  await applyLibrary(init.library);
+  renderStatus();
+
+  sb.onLibrary((lib) => applyLibrary(lib));
+  sb.onStatus((st) => {
+    state.status = st;
+    renderStatus();
+  });
+  sb.onToast((msg) => toast(msg));
+  sb.onHotkeys(({ failed }) => {
+    if (failed.length) {
+      const msg = 'Hotkey dipakai aplikasi lain: ' + failed.join(', ');
+      const w = $('#stHotkeyWarn');
+      if (w) w.textContent = msg;
+    } else {
+      $('#stHotkeyWarn').textContent = '';
+    }
+  });
+  sb.onEngineCmd((cmd) => {
+    if (cmd.t === 'play') engine.press(cmd.id);
+    else if (cmd.t === 'release') engine.release(cmd.id);
+    else if (cmd.t === 'stop') engine.stop(cmd.id);
+    else if (cmd.t === 'stopAll') engine.stopAll();
+  });
+
+  $('#master').addEventListener('input', (e) => {
+    $('#masterVal').textContent = pct(+e.target.value);
+    engine.settings.masterVolume = +e.target.value;
+    engine.applyVolumes();
+    debouncedMaster(+e.target.value);
+  });
+  const debouncedMaster = debounce((v) => sb.updateSettings({ masterVolume: v }), 120);
+
+  $('#stopAll').addEventListener('click', () => engine.stopAll());
+  $('#openSettings').addEventListener('click', openSettings);
+  $('#chipUsb').addEventListener('click', openSettings);
+  $('#chipObs').addEventListener('click', openSettings);
+  $('#chipRemote').addEventListener('click', () => openModal('#connectModal'));
+  $('#connectCard').addEventListener('click', () => openModal('#connectModal'));
+  $('#cmUrl').addEventListener('click', (e) => {
+    e.preventDefault();
+    sb.openUrl(state.status.server.url);
+  });
+  $('#addBank').addEventListener('click', async () => {
+    const b = await sb.mutate('addBank', 'Bank ' + (state.lib.banks.length + 1));
+    selectBank(b.id);
+  });
+  $('#importBtn').addEventListener('click', async () => reportImport(await sb.importDialog(currentBank().id)));
+  $('#emptyImport').addEventListener('click', async () => reportImport(await sb.importDialog(currentBank().id)));
+  $('#emptySamples').addEventListener('click', loadSamples);
+  $('#search').addEventListener('input', (e) => {
+    state.search = e.target.value.trim();
+    renderBanks();
+    renderGrid();
+  });
+
+  for (const m of document.querySelectorAll('.modal')) {
+    m.addEventListener('pointerdown', (e) => { if (e.target === m) closeModal(m); });
+    for (const b of m.querySelectorAll('[data-close]')) b.addEventListener('click', () => closeModal(m));
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') for (const m of document.querySelectorAll('.modal:not(.hidden)')) closeModal(m);
+  });
+
+  setupDrop();
+  setupEditor();
+  setupSettings();
+  requestAnimationFrame(animate);
+}
+
+main().catch((e) => {
+  console.error(e);
+  toast('Gagal memulai: ' + e.message, true);
+});

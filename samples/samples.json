@@ -1,0 +1,42 @@
+{
+  "banks": [
+    {
+      "name": "Reaksi",
+      "color": "#f97316",
+      "files": [
+        { "file": "air-horn.wav", "name": "Air Horn", "emoji": "📯", "color": "#ef4444" },
+        { "file": "tepuk-tangan.oga", "name": "Tepuk Tangan", "emoji": "👏", "color": "#22c55e" },
+        { "file": "ba-dum-tss.wav", "name": "Ba Dum Tss", "emoji": "🥁", "color": "#eab308" },
+        { "file": "sad-trombone.wav", "name": "Sad Trombone", "emoji": "🎺", "color": "#64748b" },
+        { "file": "krik-krik.wav", "name": "Krik Krik (hening)", "emoji": "🦗", "color": "#14b8a6" },
+        { "file": "dun-dun-duun.wav", "name": "Dun Dun Duun", "emoji": "😱", "color": "#8b5cf6" },
+        { "file": "benar.wav", "name": "Benar!", "emoji": "✅", "color": "#22c55e" },
+        { "file": "buzzer-salah.wav", "name": "Salah!", "emoji": "❌", "color": "#ef4444" },
+        { "file": "ding.wav", "name": "Ding", "emoji": "🔔", "color": "#3b82f6" }
+      ]
+    },
+    {
+      "name": "SFX",
+      "color": "#8b5cf6",
+      "files": [
+        { "file": "boom.wav", "name": "Boom", "emoji": "💥", "color": "#f97316", "mode": "overlap" },
+        { "file": "pew-pew.wav", "name": "Pew Pew", "emoji": "⚡", "color": "#3b82f6", "mode": "overlap" },
+        { "file": "boing.wav", "name": "Boing", "emoji": "🤸", "color": "#ec4899", "mode": "overlap" },
+        { "file": "whoosh.wav", "name": "Whoosh", "emoji": "💨", "color": "#14b8a6", "mode": "overlap" },
+        { "file": "level-up.wav", "name": "Level Up", "emoji": "🏆", "color": "#eab308" },
+        { "file": "drum-roll.ogg", "name": "Drum Roll", "emoji": "🥁", "color": "#8b5cf6" },
+        { "file": "gong.ogg", "name": "Gong", "emoji": "🔊", "color": "#f97316", "mode": "toggle" },
+        { "file": "peluit-wasit.wav", "name": "Peluit Wasit", "emoji": "📢", "color": "#64748b" },
+        { "file": "countdown.wav", "name": "Countdown 3-2-1", "emoji": "⏱️", "color": "#ef4444", "mode": "toggle" }
+      ]
+    },
+    {
+      "name": "Musik & Utility",
+      "color": "#22c55e",
+      "files": [
+        { "file": "musik-santai-loop.wav", "name": "Musik Santai (loop)", "emoji": "🎵", "color": "#22c55e", "mode": "loop" },
+        { "file": "sensor-beep.wav", "name": "Sensor Beep (tahan)", "emoji": "🙊", "color": "#ef4444", "mode": "hold" }
+      ]
+    }
+  ]
+}
