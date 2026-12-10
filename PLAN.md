@@ -46,3 +46,15 @@ Status: `[x]` selesai · `[ ]` belum
 - [x] Build APK release (signed)
 - [x] README.md cara penggunaan
 - [x] Repo GitHub + Release v1.0.0 (EXE + APK) — https://github.com/teknisicilik/soundboard-streaming/releases/tag/v1.0.0
+
+## 5. v1.1.0 — Kontrol OBS (fokus: EXE portable + web remote)
+- [x] Klien OBS: state live (scene, preview/studio, stream, rekam, replay, vcam, mixer, source, statistik)
+- [x] Aksi OBS: ganti scene, transisi, studio mode, stream/rekam/jeda, replay + simpan, vcam, mute/volume, tampil/sembunyikan source
+- [x] Protokol: pesan `obs` (PC → remote) dan `{t:'obs', a:...}` (remote → PC), error diteruskan sebagai `toast`
+- [x] Panel 🎬 OBS di app PC
+- [x] Tab 🎬 OBS di web remote (konfirmasi sebelum mulai/stop stream)
+- [x] Sound opsional saat pindah scene (per scene + default), diatur dari PC atau web remote
+- [x] Tes: `npm run test:obs` (server OBS tiruan) + `test:protocol` (end-to-end)
+- [x] README diperbarui
+- [x] Rilis v1.1.0 (portable EXE) — https://github.com/teknisicilik/soundboard-streaming/releases/tag/v1.1.0
+- [~] Android tab OBS — diparkir di branch `android-obs-wip` (build lulus, belum dites)

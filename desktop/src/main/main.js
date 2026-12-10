@@ -15,13 +15,18 @@ const ASSETS = path.join(ROOT, 'assets');
 // Sounds are triggered remotely while the window may be hidden: never wait for a click.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
+// Test aid: SBS_USERDATA runs a second, isolated instance next to the user's own copy.
+if (process.env.SBS_USERDATA) app.setPath('userData', process.env.SBS_USERDATA);
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
 }
 
 // Portable EXE keeps its data next to the executable; installed app uses %APPDATA%.
-const dataDir = process.env.PORTABLE_EXECUTABLE_DIR
+const dataDir = process.env.SBS_USERDATA
+  ? path.join(process.env.SBS_USERDATA, 'data')
+  : process.env.PORTABLE_EXECUTABLE_DIR
   ? path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'SoundboardData')
   : path.join(app.getPath('userData'), 'data');
 
@@ -84,8 +89,18 @@ function registerHotkeys() {
 }
 
 // ---- remote commands --------------------------------------------------------
-function onRemoteCommand(msg) {
+function onRemoteCommand(msg, _meta, reply) {
   switch (msg.t) {
+    case 'obs':
+      if (typeof msg.a !== 'string') break;
+      if (msg.a === 'sceneSound') {
+        setSceneSound(msg.scene, msg.id);
+        break;
+      }
+      obs.command(msg).then((err) => {
+        if (err) reply({ t: 'toast', msg: 'OBS: ' + err, err: true });
+      });
+      break;
     case 'play':
     case 'release':
     case 'stop':
@@ -103,6 +118,29 @@ function onRemoteCommand(msg) {
     default:
       break;
   }
+}
+
+// ---- OBS scene sounds ------------------------------------------------------------
+// A sound can be attached to an OBS scene (or '*' = any scene): it plays whenever the
+// program scene changes to it, whoever switched (OBS, hotkey, phone, a pad).
+let padSceneSwitch = null; // {scene, id, at}: a pad just switched the scene itself
+
+function setSceneSound(scene, id) {
+  if (typeof scene !== 'string' || !scene) return;
+  const map = { ...(store.settings.obs.sceneSounds || {}) };
+  if (id && store.getSound(id)) map[scene] = id;
+  else delete map[scene];
+  store.updateSettings({ obs: { sceneSounds: map } });
+}
+
+function onProgramScene(scene) {
+  const map = store.settings.obs.sceneSounds || {};
+  const id = map[scene] || map['*'];
+  if (!id || !store.getSound(id)) return;
+  // Don't double-trigger when the pad that switched the scene is the scene's own sound.
+  const p = padSceneSwitch;
+  if (p && p.scene === scene && p.id === id && Date.now() - p.at < 3000) return;
+  engine({ t: 'play', id, source: 'obs' });
 }
 
 // ---- window & tray ------------------------------------------------------------
@@ -229,6 +267,7 @@ function setupIpc() {
   ipcMain.handle('app:init', () => ({
     library: store.data,
     status: fullStatus(),
+    obs: obs.snapshot(),
     version: app.getVersion(),
     dataDir,
   }));
@@ -266,10 +305,11 @@ function setupIpc() {
   ipcMain.handle('import:samples', () => importSamples());
 
   ipcMain.handle('settings:update', (_e, patch) => {
-    const before = JSON.stringify(store.settings.obs);
+    const conn = (o) => JSON.stringify([o.enabled, o.url, o.password]);
+    const before = conn(store.settings.obs);
     const st = store.updateSettings(patch);
     if (patch && 'stopAllHotkey' in patch) registerHotkeys();
-    if (JSON.stringify(st.obs) !== before) obs.reconfigure();
+    if (conn(st.obs) !== before) obs.reconfigure();
     pushStatus();
     return st;
   });
@@ -282,7 +322,9 @@ function setupIpc() {
   ipcMain.handle('open:dataDir', () => shell.openPath(dataDir));
   ipcMain.handle('open:url', (_e, url) => { if (/^https?:/.test(url)) shell.openExternal(url); });
   ipcMain.handle('adb:launch', (_e, serial) => adb.launchApp(serial));
-  ipcMain.handle('obs:refresh', () => obs.refreshLists());
+  ipcMain.handle('obs:refresh', () => obs.refreshAll());
+  ipcMain.handle('obs:cmd', (_e, cmd) => obs.command(cmd || {}));
+  ipcMain.handle('obs:sceneSound', (_e, scene, id) => setSceneSound(scene, id));
   ipcMain.handle('hotkeys:suspend', (_e, on) => { if (on) globalShortcut.unregisterAll(); else registerHotkeys(); });
 
   ipcMain.on('engine:state', (_e, items) => {
@@ -296,7 +338,10 @@ function setupIpc() {
   });
   ipcMain.on('engine:started', (_e, id) => {
     const s = store.getSound(id);
-    if (s && s.obsScene && store.settings.obs.enabled) obs.switchScene(s.obsScene);
+    if (s && s.obsScene && store.settings.obs.enabled) {
+      padSceneSwitch = { scene: s.obsScene, id: s.id, at: Date.now() };
+      obs.switchScene(s.obsScene);
+    }
   });
 }
 
@@ -315,6 +360,7 @@ app.whenReady().then(() => {
     getSettings: () => store.settings,
     getLibrary: () => store.remoteLibrary(),
     getPlaying: () => playing,
+    getObs: () => obs.snapshot(),
     webDir: path.join(__dirname, '..', 'web'),
     onUpload: (buf, name, bankId) => {
       const s = store.importBuffer(buf, name, bankId);
@@ -333,6 +379,19 @@ app.whenReady().then(() => {
 
   obs = new ObsClient(() => store.settings.obs);
   obs.on('status', pushStatus);
+  let lastObs = '';
+  obs.on('live', (snap) => {
+    const json = JSON.stringify(snap);
+    if (json === lastObs) return;
+    lastObs = json;
+    server.broadcast({ t: 'obs', ...snap });
+    send('obs:live', snap);
+  });
+  obs.on('program', onProgramScene);
+  obs.on('notice', (msg) => {
+    send('toast', 'OBS: ' + msg);
+    server.broadcast({ t: 'toast', msg: 'OBS: ' + msg });
+  });
 
   store.on('changed', (what) => {
     send('lib:changed', store.data);
@@ -341,6 +400,7 @@ app.whenReady().then(() => {
       registerHotkeys();
     } else {
       server.broadcast({ t: 'master', v: store.settings.masterVolume });
+      obs.refreshSnapshot(); // scene sounds live in the settings
     }
   });
 

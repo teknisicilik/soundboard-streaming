@@ -39,6 +39,36 @@
   .hidden { display: none !important; }
   .fab { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 12px 18px; box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 14px; }
   .toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 14px; }
+  .mode { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .mode button { flex: 1; padding: 10px; background: none; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; }
+  .mode button.on { color: var(--text); border-bottom-color: var(--accent); }
+  #obs { padding: 12px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 40px; }
+  .oh { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; display: flex; justify-content: space-between; align-items: center; }
+  .oh label { text-transform: none; letter-spacing: 0; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+  .outs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .out { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+  .out b { font-size: 14px; } .out span { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
+  .out.red { background: #3a1016; border-color: var(--danger); } .out.red b { color: #fca5a5; }
+  .out.amber { background: #3a2a0c; border-color: #f59e0b; }
+  .out.green { background: #102a1c; border-color: var(--ok); }
+  .out:disabled { opacity: .35; }
+  .scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .scene { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 18px 8px; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ssel { width: 50%; font: inherit; font-size: 14px; padding: 8px; border-radius: 10px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
+  .scene small { display: block; font-weight: 400; font-size: 11px; color: #22d3ee; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
+  .scene.pgm { background: #3a1016; border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+  .scene.pvw { background: #102a1c; border-color: var(--ok); }
+  .scene:active, .out:active { transform: scale(.96); }
+  .trans { background: var(--accent); border-radius: 12px; padding: 14px; font-weight: 700; }
+  .orow { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+  .orow .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .orow input { width: 40%; accent-color: var(--accent); }
+  .orow .db { width: 58px; text-align: right; font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
+  .ico { width: 40px; height: 36px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-size: 16px; flex-shrink: 0; }
+  .ico.off { background: #3a1016; border-color: #5b1d24; }
+  .orow.dim .n { opacity: .45; text-decoration: line-through; }
+  .ostats { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
+  .omsg { color: var(--muted); text-align: center; padding: 40px 16px; }
 </style>
 </head>
 <body>
@@ -47,9 +77,13 @@
     <span id="status">Menghubungkan…</span>
     <button id="stop">■ STOP</button>
   </header>
+  <nav class="mode" id="mode"><button data-m="sound" class="on">🎵 Soundboard</button><button data-m="obs">🎬 OBS</button></nav>
+  <div id="soundView">
   <nav class="tabs" id="tabs"></nav>
   <div class="vol">Master <input type="range" id="master" min="0" max="1.5" step="0.01" /><span id="mv">100%</span></div>
   <main id="grid"></main>
+  </div>
+  <main id="obs" class="hidden"></main>
   <label class="fab" id="uploadFab">⤒ Kirim sound<input type="file" accept="audio/*" multiple id="file" class="hidden" /></label>
 
   <div class="center hidden" id="pinBox">
@@ -68,6 +102,7 @@
   let ws = null, lib = { banks: [], sounds: [] }, bankId = localStorage.getItem('sbs_bank') || '';
   let playing = new Map(); // id -> {pos, dur, loop, at}
   let retry = 0, masterDragging = false;
+  let obs = null, obsShape = '', ssOpen = false, view = localStorage.getItem('sbs_view') || 'sound';
 
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
@@ -84,8 +119,10 @@
       const m = JSON.parse(ev.data);
       if (m.t === 'welcome') { retry = 0; localStorage.setItem('sbs_pin', pin); $('#pinBox').classList.add('hidden'); setStatus('Terhubung ke ' + m.server, 'ok'); }
       else if (m.t === 'error' && m.code === 'bad_pin') { pin = ''; localStorage.removeItem('sbs_pin'); $('#pinBox').classList.remove('hidden'); setStatus('PIN salah', 'bad'); }
-      else if (m.t === 'library') { lib = m; render(); setMaster(m.master); }
+      else if (m.t === 'library') { lib = m; render(); setMaster(m.master); obsShape = ''; renderObs(); }
       else if (m.t === 'master') setMaster(m.v);
+      else if (m.t === 'obs') { obs = m; renderObs(); }
+      else if (m.t === 'toast') toast(m.msg);
       else if (m.t === 'playing') {
         const now = performance.now(); playing = new Map();
         for (const i of m.items) playing.set(i.id, { ...i, at: now });
@@ -158,6 +195,108 @@
     }
     e.target.value = '';
   });
+
+
+  // ---- OBS ---------------------------------------------------------------
+  const dur = (sec) => { sec = Math.floor(sec || 0); return `${Math.floor(sec / 3600)}:${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; };
+  const volDb = (m) => m <= 0.00001 ? '-∞ dB' : (20 * Math.log10(m)).toFixed(1) + ' dB';
+  const ocmd = (o) => { send({ t: 'obs', ...o }); if (navigator.vibrate) navigator.vibrate(12); };
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'class') e.className = v;
+      else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat()) if (c != null) e.append(c);
+    return e;
+  }
+  function setView(v) {
+    view = v; localStorage.setItem('sbs_view', v);
+    for (const b of document.querySelectorAll('#mode button')) b.classList.toggle('on', b.dataset.m === v);
+    $('#soundView').classList.toggle('hidden', v !== 'sound');
+    $('#uploadFab').classList.toggle('hidden', v !== 'sound');
+    $('#obs').classList.toggle('hidden', v !== 'obs');
+    obsShape = ''; renderObs();
+  }
+  function streamText(o) { return o.stream.active ? `${dur(o.stream.time)} · ${(o.stream.kbps / 1000).toFixed(1)} Mb/s` : 'offline'; }
+  function statsText(o) { const s = o.stats; return `CPU ${s.cpu}% · ${s.fps} fps` + (o.stream.active ? ` · drop ${(o.stream.dropped * 100).toFixed(1)}%` : ''); }
+  function renderObs() {
+    const box = $('#obs');
+    if (view !== 'obs' || !obs) return;
+    const o = obs;
+    const shape = JSON.stringify({ ...o, stream: { ...o.stream, time: 0, kbps: 0, dropped: 0 }, record: { ...o.record, time: 0 }, stats: 0, inputs: o.inputs.map((i) => [i.name, i.muted]) });
+    if (shape === obsShape) {
+      const st = box.querySelector('[data-k=stream]'); if (st) st.textContent = streamText(o);
+      const rc = box.querySelector('[data-k=record]'); if (rc && o.record.active) rc.textContent = dur(o.record.time);
+      const ss = box.querySelector('.ostats'); if (ss) ss.textContent = statsText(o);
+      for (const i of o.inputs) {
+        const sl = box.querySelector(`input[data-vol="${CSS.escape(i.name)}"]`);
+        if (sl && !sl.dragging) { sl.value = Math.cbrt(Math.min(1, i.vol)); sl.nextElementSibling.textContent = volDb(i.vol); }
+      }
+      return;
+    }
+    obsShape = shape;
+    box.innerHTML = '';
+    if (o.state !== 'connected') {
+      box.append(h('div', { class: 'omsg' }, !o.enabled ? 'Koneksi OBS belum diaktifkan di app PC (Pengaturan → OBS).' : o.state === 'connecting' ? 'Menghubungkan ke OBS…' : 'OBS tidak terhubung: ' + (o.error || 'OBS tidak berjalan')));
+      return;
+    }
+    const s = o.stream, r = o.record;
+    box.append(h('div', { class: 'outs' },
+      h('button', { class: 'out' + (s.active ? ' red' : ''), onclick: () => { if (confirm(s.active ? 'Hentikan STREAMING?' : 'Mulai STREAMING sekarang?')) ocmd({ a: 'stream' }); } },
+        h('b', {}, s.active ? (s.reconnecting ? '⟳ RECONNECT' : '● LIVE') : '◉ Mulai Stream'), h('span', { 'data-k': 'stream' }, streamText(o))),
+      h('button', { class: 'out' + (r.active ? (r.paused ? ' amber' : ' red') : ''), onclick: () => { if (!r.active || confirm('Hentikan REKAMAN?')) ocmd({ a: 'record' }); } },
+        h('b', {}, r.active ? (r.paused ? '⏸ JEDA' : '⏺ REC') : '⏺ Mulai Rekam'), h('span', { 'data-k': 'record' }, r.active ? dur(r.time) : 'tidak merekam')),
+      h('button', { class: 'out', disabled: !r.active, onclick: () => ocmd({ a: 'recordPause' }) }, h('b', {}, r.paused ? '▶ Lanjut rekam' : '⏸ Jeda rekam'), h('span', {}, 'rekaman')),
+      h('button', { class: 'out' + (o.vcam.active ? ' green' : ''), disabled: !o.vcam.available, onclick: () => ocmd({ a: 'vcam' }) }, h('b', {}, o.vcam.active ? '📷 VCam ON' : '📷 VCam OFF'), h('span', {}, 'virtual camera')),
+      h('button', { class: 'out' + (o.replay.active ? ' green' : ''), disabled: !o.replay.available, onclick: () => ocmd({ a: 'replay' }) }, h('b', {}, o.replay.active ? '⟲ Replay ON' : '⟲ Replay OFF'), h('span', {}, o.replay.available ? 'replay buffer' : 'mati di OBS')),
+      h('button', { class: 'out', disabled: !o.replay.active, onclick: () => ocmd({ a: 'replaySave' }) }, h('b', {}, '💾 Simpan replay'), h('span', {}, 'klip terakhir'))));
+    const studio = h('input', { type: 'checkbox', checked: o.studio, onchange: (e) => ocmd({ a: 'studio', on: e.target.checked }) });
+    box.append(h('div', { class: 'oh' }, h('span', {}, 'Scene'), h('label', {}, studio, 'Studio mode')));
+    const sname = (id) => { const x = id && lib.sounds.find((s) => s.id === id); return x ? (x.emoji ? x.emoji + ' ' : '') + x.name : ''; };
+    box.append(h('div', { class: 'scenes' }, o.scenes.map((n) => h('button', {
+      class: 'scene' + (n === o.program ? ' pgm' : o.studio && n === o.preview ? ' pvw' : ''),
+      onclick: () => ocmd({ a: 'scene', name: n, preview: o.studio }),
+    }, n, sname((o.sceneSounds || {})[n]) ? h('small', {}, '🔊 ' + sname(o.sceneSounds[n])) : null))));
+    if (o.studio) box.append(h('button', { class: 'trans', onclick: () => ocmd({ a: 'transition' }) }, 'Transisi ➜ ' + (o.preview || '')));
+    // optional sound per scene
+    const ss = o.sceneSounds || {};
+    const nSS = Object.keys(ss).length;
+    box.append(h('div', { class: 'oh' }, h('span', {}, 'Sound saat pindah scene' + (nSS ? ` (${nSS})` : '')),
+      h('button', { class: 'ico', style: 'width:auto;padding:0 12px;font-size:13px', onclick: () => { ssOpen = !ssOpen; obsShape = ''; renderObs(); } }, ssOpen ? 'Tutup' : 'Atur')));
+    if (ssOpen) {
+      for (const [key, label] of [...o.scenes.map((n) => [n, n]), ['*', 'Scene lain (default)']]) {
+        const sel = h('select', { class: 'ssel', onchange: (e) => send({ t: 'obs', a: 'sceneSound', scene: key, id: e.target.value }) });
+        sel.append(h('option', { value: '' }, '— tanpa sound —'));
+        for (const b of lib.banks) {
+          const g = h('optgroup', { label: b.name });
+          for (const x of lib.sounds.filter((x) => x.bankId === b.id)) g.append(h('option', { value: x.id, selected: ss[key] === x.id }, (x.emoji ? x.emoji + ' ' : '') + x.name));
+          if (g.children.length) sel.append(g);
+        }
+        box.append(h('div', { class: 'orow' }, h('span', { class: 'n' }, label), sel));
+      }
+      box.append(h('div', { class: 'ostats' }, 'Sound diputar otomatis setiap OBS pindah ke scene itu — dari OBS, hotkey, HP, maupun pad.'));
+    }
+
+    box.append(h('div', { class: 'oh' }, h('span', {}, 'Audio mixer')));
+    for (const i of o.inputs) {
+      const db = h('span', { class: 'db' }, volDb(i.vol));
+      const sl = h('input', { type: 'range', min: 0, max: 1, step: 0.01, 'data-vol': i.name });
+      sl.value = Math.cbrt(Math.min(1, i.vol));
+      let t;
+      sl.addEventListener('input', () => { sl.dragging = true; const m = sl.value ** 3; db.textContent = volDb(m); clearTimeout(t); t = setTimeout(() => send({ t: 'obs', a: 'volume', name: i.name, v: m }), 60); });
+      sl.addEventListener('change', () => { sl.dragging = false; });
+      box.append(h('div', { class: 'orow' }, h('button', { class: 'ico' + (i.muted ? ' off' : ''), onclick: () => ocmd({ a: 'mute', name: i.name }) }, i.muted ? '🔇' : '🔊'), h('span', { class: 'n' }, i.name), sl, db));
+    }
+    box.append(h('div', { class: 'oh' }, h('span', {}, `Source di "${o.program}"`)));
+    for (const it of o.items) {
+      box.append(h('div', { class: 'orow' + (it.enabled ? '' : ' dim') }, h('button', { class: 'ico' + (it.enabled ? '' : ' off'), onclick: () => ocmd({ a: 'item', id: it.id }) }, it.enabled ? '👁' : '🚫'), h('span', { class: 'n' }, it.name)));
+    }
+    box.append(h('div', { class: 'ostats' }, statsText(o)));
+  }
+  for (const b of document.querySelectorAll('#mode button')) b.onclick = () => setView(b.dataset.m);
+  setView(view);
 
   if (!pin && !['localhost', '127.0.0.1'].includes(location.hostname)) $('#pinBox').classList.remove('hidden');
   else connect();

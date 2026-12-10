@@ -222,15 +222,16 @@ class RemoteServer extends EventEmitter {
         ws.meta.name = String(msg.name || 'Remote').slice(0, 40);
         ws.meta.kind = String(msg.client || 'unknown').slice(0, 20);
         this.clients.add(ws);
-        this._send(ws, { t: 'welcome', server: os.hostname(), version: PROTOCOL_VERSION, usb: ws.meta.loopback });
+        this._send(ws, { t: 'welcome', server: os.hostname(), version: PROTOCOL_VERSION, usb: ws.meta.loopback, features: ['obs'] });
         this._send(ws, { t: 'library', ...this.opts.getLibrary() });
         this._send(ws, { t: 'playing', items: this.opts.getPlaying() });
+        if (this.opts.getObs) this._send(ws, { t: 'obs', ...this.opts.getObs() });
         this.emit('status');
         return;
       }
 
       if (msg.t === 'ping') return this._send(ws, { t: 'pong', ts: msg.ts });
-      this.emit('command', msg, ws.meta);
+      this.emit('command', msg, ws.meta, (obj) => this._send(ws, obj));
     });
 
     ws.on('close', () => {

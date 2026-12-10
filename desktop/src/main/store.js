@@ -38,7 +38,7 @@ function defaultSettings() {
     normalize: true,
     mic: { enabled: false, deviceId: 'default', volume: 1 },
     stopAllHotkey: 'Ctrl+Alt+End',
-    obs: { enabled: false, url: 'ws://127.0.0.1:4455', password: '', nowPlayingSource: '' },
+    obs: { enabled: false, url: 'ws://127.0.0.1:4455', password: '', nowPlayingSource: '', sceneSounds: {} },
     closeToTray: true,
   };
 }

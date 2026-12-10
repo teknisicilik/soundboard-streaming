@@ -34,6 +34,7 @@
       <span id="masterVal" class="mono">100%</span>
     </div>
 
+    <button class="btn" id="toggleObs" title="Panel kontrol OBS">🎬 OBS</button>
     <button class="btn danger big" id="stopAll" title="Stop semua sound (Ctrl+Alt+End)">■ STOP ALL</button>
     <button class="btn icon" id="openSettings" title="Pengaturan">⚙</button>
   </header>
@@ -80,6 +81,8 @@
 
       <div id="dropOverlay" class="drop-overlay hidden"><div>Lepas untuk import ke bank ini</div></div>
     </main>
+
+    <aside class="obs-panel hidden" id="obsPanel"></aside>
   </div>
 
   <!-- Pad editor -->
@@ -217,7 +220,7 @@
 
         <section>
           <h3>🎬 OBS</h3>
-          <p class="muted tiny">OBS → Tools → WebSocket Server Settings → aktifkan. Pad bisa mengganti scene, dan judul sound bisa tampil di source Text.</p>
+          <p class="muted tiny">OBS → Tools → WebSocket Server Settings → centang <b>Enable WebSocket server</b>, klik <b>Show Connect Info</b> untuk melihat password. Setelah terhubung, kamu bisa ganti scene, mulai/stop stream & rekam, mute audio, dan sembunyikan source dari panel 🎬 OBS atau dari HP (tab OBS). Pad juga bisa mengganti scene, dan judul sound bisa tampil di source Text.</p>
           <label class="check"><input type="checkbox" id="stObsEnabled" /> Hubungkan ke OBS</label>
           <div class="row2">
             <label>URL <input id="stObsUrl" placeholder="ws://127.0.0.1:4455" /></label>
@@ -247,5 +250,6 @@
 
   <script src="audio.js"></script>
   <script src="app.js"></script>
+  <script src="obs-panel.js"></script>
 </body>
 </html>

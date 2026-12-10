@@ -72,7 +72,7 @@ function discover() {
     });
     sock.bind(() => {
       sock.setBroadcast(true);
-      sock.send('SBS_DISCOVER', 4461, '127.0.0.1');
+      sock.send('SBS_DISCOVER', PORT + 1, '127.0.0.1');
     });
   });
 }
@@ -147,6 +147,46 @@ async function main() {
   const mv = await s.wait((m) => m.t === 'master');
   check('Master volume', Math.abs(mv.v - 0.8) < 1e-6);
   s.send({ t: 'master', v: 1 });
+
+  // 8. OBS remote
+  check('Server mengumumkan fitur OBS', (welcome.features || []).includes('obs'));
+  const o = await s.wait((m) => m.t === 'obs');
+  check('Status OBS dikirim saat connect', typeof o.state === 'string', `state=${o.state}`);
+  if (o.state === 'connected') {
+    const sceneTarget = o.scenes.find((n) => n !== o.program);
+    const t1 = Date.now();
+    s.send({ t: 'obs', a: 'scene', name: sceneTarget });
+    const sw = await s.wait((m) => m.t === 'obs' && m.program === sceneTarget);
+    check('HP ganti scene OBS', !!sw, `${sceneTarget}, ${Date.now() - t1} ms`);
+    s.send({ t: 'obs', a: 'scene', name: o.program });
+    await s.wait((m) => m.t === 'obs' && m.program === o.program);
+    if (o.inputs.length) {
+      const inp = o.inputs[0];
+      s.send({ t: 'obs', a: 'mute', name: inp.name });
+      const mu = await s.wait((m) => m.t === 'obs' && m.inputs.some((i) => i.name === inp.name && i.muted !== inp.muted));
+      check('HP mute/unmute audio OBS', !!mu, inp.name);
+      s.send({ t: 'obs', a: 'mute', name: inp.name, on: inp.muted });
+    }
+    // scene sound: switching to the scene plays the attached sound
+    s.send({ t: 'obs', a: 'sceneSound', scene: sceneTarget, id: up.id });
+    const ss = await s.wait((m) => m.t === 'obs' && m.sceneSounds && m.sceneSounds[sceneTarget] === up.id);
+    check('Atur sound untuk scene dari HP', !!ss, sceneTarget);
+    s.send({ t: 'obs', a: 'scene', name: sceneTarget });
+    const sp = await s.wait((m) => m.t === 'playing' && m.items.some((i) => i.id === up.id));
+    check('Pindah scene → sound transisi diputar', !!sp);
+    s.send({ t: 'stopAll' });
+    s.send({ t: 'obs', a: 'scene', name: o.program });
+    await s.wait((m) => m.t === 'obs' && m.program === o.program);
+    s.send({ t: 'obs', a: 'sceneSound', scene: sceneTarget, id: '' });
+    const cl = await s.wait((m) => m.t === 'obs' && m.sceneSounds && !(sceneTarget in m.sceneSounds));
+    check('Hapus sound scene', !!cl);
+
+    s.send({ t: 'obs', a: 'scene', name: '__tidak_ada__' });
+    const te = await s.wait((m) => m.t === 'toast' && m.err);
+    check('Error OBS diteruskan ke HP', !!te, te.msg);
+  } else {
+    console.log('SKIP  OBS tidak terhubung — tes kontrol OBS dilewati');
+  }
   s.ws.close();
 
   const failed = results.filter((r) => !r.ok).length;

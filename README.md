@@ -17,6 +17,10 @@ Tekan tombol di HP, suara keluar di PC, dan bisa langsung masuk ke OBS atau Disc
 |---|---|
 | <img src="docs/android-board.png" width="280" /> | <img src="docs/android-connect.png" width="280" /> |
 
+| Panel OBS di PC | Tab OBS di web remote |
+|---|---|
+| <img src="docs/obs-panel.png" width="280" /> | <img src="docs/web-obs.png" width="280" /> |
+
 ---
 
 ## Daftar isi
@@ -47,18 +51,22 @@ Tekan tombol di HP, suara keluar di PC, dan bisa langsung masuk ke OBS atau Disc
 - **STOP ALL** (tombol panik) di PC, HP, dan hotkey.
 - **Global hotkey** per pad, tetap jalan walau kamu sedang di dalam game.
 - **Mic passthrough:** mic + soundboard digabung ke satu device untuk Discord atau game.
-- **Integrasi OBS:** pad bisa mengganti scene, dan judul sound bisa tampil di source Text ("now playing").
+- **Kontrol OBS** (panel 🎬 OBS): ganti scene, studio mode + transisi, mulai/stop **stream** & **rekam** (dengan timer dan bitrate), pause rekam, **replay buffer** + simpan klip, virtual camera, **mixer audio** (mute + volume), tampil/sembunyikan **source**, dan statistik CPU/FPS/drop.
+- **Sound saat pindah scene:** pilih sound (opsional) untuk tiap scene OBS, dan sound itu otomatis diputar setiap OBS pindah ke scene tersebut.
+- Pad bisa mengganti scene OBS, dan judul sound bisa tampil di source Text ("now playing").
 - Berjalan di **system tray**.
 - 20 **contoh sound** bawaan untuk mencoba.
 
-**Remote Android**
+**Remote Android** (v1.0.0, khusus soundboard; kontrol OBS dari HP pakai web remote)
 - Koneksi **USB** (otomatis, latency ±2–5 ms), **Scan QR**, **cari otomatis di WiFi**, atau **manual** (IP + PIN).
 - Tab bank, pad berwarna dengan progress bar untuk sound yang sedang main.
 - STOP ALL, volume master, dan volume per pad.
 - Getar saat ditekan, layar tetap menyala, dan **auto-reconnect**.
 - **Kirim sound dari HP** langsung ke library di PC.
 
-**Web remote (tanpa install app)**: scan QR di PC pakai kamera HP mana pun (Android, iPhone, tablet), dan soundboard langsung terbuka di browser.
+**Web remote (tanpa install app)**: scan QR di PC pakai kamera HP mana pun (Android, iPhone, tablet), dan soundboard langsung terbuka di browser. Ada dua tab:
+- **🎵 Soundboard**: pad, bank, volume master, STOP, kirim sound ke PC.
+- **🎬 OBS**: semua kontrol OBS di atas (scene, stream, rekam, replay, mixer, source) plus pengaturan *sound saat pindah scene*. Mulai/stop stream selalu meminta konfirmasi supaya tidak tertekan tanpa sengaja.
 
 ---
 
@@ -68,11 +76,10 @@ Buka halaman [**Releases**](../../releases/latest), lalu download:
 
 | File | Untuk |
 |---|---|
-| `SoundboardStreaming-x.y.z-Setup.exe` | Installer Windows 10/11 (disarankan) |
-| `SoundboardStreaming-x.y.z-portable.exe` | Versi portable, tanpa install. Data disimpan di folder `SoundboardData` di sebelah file exe |
-| `SoundboardRemote-x.y.z.apk` | App remote untuk Android 8.0+ |
+| `SoundboardStreaming-x.y.z-portable.exe` | Aplikasi PC (Windows 10/11), tanpa install. Data disimpan di folder `SoundboardData` di sebelah file exe |
+| `SoundboardRemote-1.0.0.apk` | App remote Android 8.0+ (opsional, ada di [rilis v1.0.0](../../releases/tag/v1.0.0)). Tanpa app pun bisa: pakai web remote |
 
-**Install di PC:** jalankan `Setup.exe`. Karena aplikasinya belum ditandatangani sertifikat, Windows SmartScreen mungkin menampilkan peringatan. Klik **More info → Run anyway**.
+**Jalankan di PC:** taruh `portable.exe` di folder sendiri (misalnya `D:\Soundboard\`), lalu jalankan. Folder `SoundboardData` akan dibuat di sebelahnya. Untuk update, cukup ganti file exe-nya, data tetap aman. Karena aplikasinya belum ditandatangani sertifikat, Windows SmartScreen mungkin menampilkan peringatan. Klik **More info → Run anyway**.
 
 **Install di Android:** salin file `.apk` ke HP lalu buka. Kalau diminta, izinkan **Install dari sumber tidak dikenal** untuk aplikasi yang kamu pakai membuka file (Files/Chrome).
 
@@ -83,7 +90,7 @@ Buka halaman [**Releases**](../../releases/latest), lalu download:
 1. **Jalankan Soundboard Streaming** di PC. Saat pertama kali muncul dialog **Windows Firewall**, centang **Private networks** lalu klik **Allow** (dibutuhkan untuk koneksi WiFi).
 2. Klik **🎁 Muat contoh sound** supaya langsung ada 20 sound untuk dicoba (bank *Reaksi*, *SFX*, *Musik & Utility*).
 3. Klik pad mana saja. Kalau suara keluar di speaker/headset, berarti PC sudah siap.
-4. Buka app **Soundboard Remote** di HP, lalu pilih cara terhubung (lihat bagian berikut).
+4. Di HP, scan QR di aplikasi PC pakai **kamera HP** untuk membuka web remote (tanpa install apa pun), atau pakai app **Soundboard Remote** (lihat bagian berikut).
 5. Tekan pad di HP, dan suaranya keluar di PC. 🎉
 
 ---
@@ -161,10 +168,29 @@ Di app HP, tombol **⚙︎ (Tune)** mengaktifkan *mode atur volume*: ketuk pad u
 
 ## Integrasi OBS
 
-1. Di OBS: **Tools → WebSocket Server Settings → Enable WebSocket server**, lalu catat port (default `4455`) dan password.
-2. Di Soundboard: **⚙ Pengaturan → OBS**, centang *Hubungkan ke OBS*, isi URL `ws://127.0.0.1:4455` dan password.
-3. **Ganti scene otomatis:** edit pad → *Scene OBS saat diputar*.
-4. **Now playing:** buat source *Text (GDI+)* di OBS, lalu pilih di *Source Text untuk "now playing"*. Judul sound yang sedang main akan tampil di stream.
+### Menyambungkan
+1. Di OBS (versi 28 ke atas): **Tools → WebSocket Server Settings**, centang **Enable WebSocket server**. Klik **Show Connect Info** untuk melihat port (default `4455`) dan password.
+2. Di Soundboard: **⚙ Pengaturan → OBS**, centang *Hubungkan ke OBS*, lalu isi URL `ws://127.0.0.1:4455` dan password.
+3. Chip **OBS** di atas berubah hijau. Kalau OBS ditutup lalu dibuka lagi, koneksi tersambung ulang sendiri.
+
+### Panel kontrol OBS
+Klik tombol **🎬 OBS** di kanan atas aplikasi PC, atau buka tab **🎬 OBS** di web remote di HP.
+
+| Bagian | Fungsi |
+|---|---|
+| **Stream / Rekam** | Mulai/stop siaran (minta konfirmasi), timer, bitrate. Mulai/stop/jeda rekaman. |
+| **Replay / VCam** | Nyalakan replay buffer, **💾 Simpan replay** (klip terakhir), nyala/matikan virtual camera. Tombol abu-abu berarti fitur itu belum diaktifkan di OBS. |
+| **Scene** | Ketuk scene untuk langsung tayang (kotak merah = sedang tayang). Dengan **Studio mode** aktif, ketuk = kirim ke *Preview* (hijau), lalu tekan **Transisi ➜**. |
+| **Sound saat pindah scene** | Klik **Atur**, lalu pilih sound untuk tiap scene. *Scene lain (default)* dipakai untuk scene yang tidak punya sound sendiri. |
+| **Audio mixer** | Mute/unmute (🔊/🔇) dan geser volume tiap sumber audio OBS. |
+| **Source** | Tampilkan/sembunyikan (👁/🚫) source di scene yang sedang tayang, misalnya webcam atau overlay. |
+
+### Sound saat pindah scene
+Contoh: pindah ke scene *BRB* memutar "whoosh", dan pindah ke *Ending* memutar jingle penutup. Sound diputar setiap OBS **benar-benar** pindah scene, entah dipicu dari OBS, hotkey OBS, Stream Deck, web remote, atau pad soundboard. Kalau pad yang mengganti scene adalah sound scene itu sendiri, sound tidak diputar dua kali.
+
+### Lainnya
+- **Ganti scene dari pad:** edit pad → *Scene OBS saat diputar*.
+- **Now playing:** buat source *Text (GDI+)* di OBS, lalu pilih di *Source Text untuk "now playing"*. Judul sound yang sedang main akan tampil di stream.
 
 ---
 
@@ -188,9 +214,12 @@ Di app HP, tombol **⚙︎ (Tune)** mengaktifkan *mode atur volume*: ketuk pad u
 | USB putus-sambung saat Android Studio terbuka | Dua versi `adb` saling mematikan. Tutup Android Studio, atau pakai mode WiFi. |
 | Suara tidak masuk Discord | Cek bagian [OBS / Discord](#supaya-suara-masuk-ke-obs--discord). Input Discord harus **CABLE Output**. |
 | Hotkey tidak jalan | Mungkin dipakai aplikasi lain. Pesan peringatan muncul di Pengaturan → Umum. |
+| Chip OBS merah "OBS tidak berjalan" | Buka OBS dan pastikan **Enable WebSocket server** dicentang. Port di URL harus sama dengan di OBS. |
+| "Password OBS salah" | Salin ulang password dari OBS → WebSocket Server Settings → **Show Connect Info**. |
+| Tombol Replay abu-abu | Aktifkan replay buffer di OBS: *Settings → Output → Replay Buffer*. |
 | Windows SmartScreen memblokir | Klik **More info → Run anyway** (aplikasi belum bersertifikat). |
 
-Data aplikasi (library + file sound) tersimpan di `%APPDATA%\Soundboard Streaming\data`, atau buka lewat **Pengaturan → 📂 Buka folder data**. Backup folder ini untuk memindahkan soundboard ke PC lain.
+Data aplikasi (library + file sound) tersimpan di folder `SoundboardData` di sebelah file exe portable (atau `%APPDATA%\Soundboard Streaming\data` untuk versi installer), atau buka lewat **Pengaturan → 📂 Buka folder data**. Backup folder ini untuk memindahkan soundboard ke PC lain.
 
 ---
 
@@ -202,7 +231,7 @@ soundboard/
 │  ├─ src/main/      main process: library, server HTTP+WebSocket, discovery UDP, adb, OBS
 │  ├─ src/renderer/  UI + engine audio (Web Audio, dual output via setSinkId)
 │  ├─ src/web/       web remote (disajikan oleh server)
-│  └─ test/          tes protokol end-to-end
+│  └─ test/          tes protokol end-to-end, tes OBS + server OBS tiruan
 ├─ android/          App remote (Kotlin + Jetpack Compose, OkHttp, ZXing)
 ├─ samples/          Contoh sound + samples.json (bank, emoji, mode)
 └─ tools/            Generator ikon & contoh sound (Python)
@@ -213,8 +242,10 @@ soundboard/
 cd desktop
 npm install
 npm start                 # jalankan
-npm run test:protocol     # (app harus berjalan) tes discovery, PIN, upload, play/stop
-npm run dist              # build installer + portable ke desktop/dist
+npm run test:protocol     # (app harus berjalan) tes discovery, PIN, upload, play/stop, OBS
+npm run test:obs          # tes kontrol OBS terhadap server OBS tiruan (tanpa OBS asli)
+npm run mock:obs          # jalankan OBS tiruan di ws://127.0.0.1:4475 (password test123)
+npm run dist              # build portable ke desktop/dist (dist:all = + installer)
 ```
 
 **Android** (JDK 17+, Android SDK 37)
