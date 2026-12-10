@@ -58,3 +58,13 @@ Status: `[x]` selesai · `[ ]` belum
 - [x] README diperbarui
 - [x] Rilis v1.1.0 (portable EXE) — https://github.com/teknisicilik/soundboard-streaming/releases/tag/v1.1.0
 - [~] Android tab OBS — diparkir di branch `android-obs-wip` (build lulus, belum dites)
+
+## 6. v1.2.0 — Deck ala Stream Deck
+- [x] Model data deck: halaman → tombol → daftar aksi (disimpan di library.json)
+- [x] Eksekusi aksi di PC (DeckRunner): sound, stop, scene, transisi, studio, stream, rekam, jeda rekam, replay, simpan replay, vcam, mute, source, tunggu, halaman
+- [x] Tampilan & lampu tombol bersama (`src/web/deck.js` + `deck.css`) untuk PC dan web remote
+- [x] Tab 🎛️ Deck di app PC: halaman, editor tombol multi-aksi, seret-urutkan, ⚡ isi otomatis, kolom & ukuran, hotkey global
+- [x] Tab 🎛️ Deck di web remote (tab utama), konfirmasi untuk tombol stream
+- [x] Tes: `npm run test:deck` + protokol end-to-end
+- [x] README
+- [x] Rilis v1.2.0 (portable EXE)

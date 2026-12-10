@@ -366,7 +366,12 @@ class ObsClient extends EventEmitter {
   /** Runs a remote/desktop command. Resolves to an error message or ''. */
   async command(c) {
     const L = this.live;
-    const toggle = (on, start, stop, cur) => this.request((on === undefined ? !cur : on) ? start : stop);
+    // on: true/false = set that state (no-op when already there), undefined = toggle.
+    const toggle = async (on, start, stop, cur) => {
+      const want = on === undefined ? !cur : !!on;
+      if (want === !!cur) return;
+      await this.request(want ? start : stop);
+    };
     try {
       switch (c.a) {
         case 'scene':
@@ -418,6 +423,22 @@ class ObsClient extends EventEmitter {
           if (it) { it.enabled = on; this._liveChanged(); }
           break;
         }
+        case 'itemByName': {
+          // Deck buttons store scene + source names (ids differ per scene).
+          const sceneName = c.scene || L.program;
+          const { sceneItemId } = await this.request('GetSceneItemId', { sceneName, sourceName: c.source });
+          let on = c.on;
+          if (on === undefined) {
+            const cur = await this.request('GetSceneItemEnabled', { sceneName, sceneItemId });
+            on = !cur.sceneItemEnabled;
+          }
+          await this.request('SetSceneItemEnabled', { sceneName, sceneItemId, sceneItemEnabled: !!on });
+          if (sceneName === L.program) {
+            const it = L.items.find((x) => x.id === sceneItemId);
+            if (it) { it.enabled = !!on; this._liveChanged(); }
+          }
+          break;
+        }
         case 'refresh':
           await this.refreshAll();
           break;
@@ -427,6 +448,16 @@ class ObsClient extends EventEmitter {
       return '';
     } catch (e) {
       return e.message;
+    }
+  }
+
+  /** Source names of any scene (for the deck editor). */
+  async sceneSources(sceneName) {
+    try {
+      const r = await this.request('GetSceneItemList', { sceneName: sceneName || this.live.program });
+      return (r.sceneItems || []).slice().sort((a, b) => b.sceneItemIndex - a.sceneItemIndex).map((i) => i.sourceName);
+    } catch {
+      return [];
     }
   }
 

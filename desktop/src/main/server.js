@@ -138,6 +138,12 @@ class RemoteServer extends EventEmitter {
     if (req.method === 'GET' && url.pathname === '/icon.png') {
       return this._sendFile(res, path.join(this.opts.webDir, 'icon.png'), 'image/png');
     }
+    if (req.method === 'GET' && url.pathname === '/deck.js') {
+      return this._sendFile(res, path.join(this.opts.webDir, 'deck.js'), 'text/javascript; charset=utf-8');
+    }
+    if (req.method === 'GET' && url.pathname === '/deck.css') {
+      return this._sendFile(res, path.join(this.opts.webDir, 'deck.css'), 'text/css; charset=utf-8');
+    }
     if (req.method === 'GET' && url.pathname === '/info') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ t: 'sbs', name: os.hostname(), port: this.port, version: PROTOCOL_VERSION }));
@@ -222,10 +228,11 @@ class RemoteServer extends EventEmitter {
         ws.meta.name = String(msg.name || 'Remote').slice(0, 40);
         ws.meta.kind = String(msg.client || 'unknown').slice(0, 20);
         this.clients.add(ws);
-        this._send(ws, { t: 'welcome', server: os.hostname(), version: PROTOCOL_VERSION, usb: ws.meta.loopback, features: ['obs'] });
+        this._send(ws, { t: 'welcome', server: os.hostname(), version: PROTOCOL_VERSION, usb: ws.meta.loopback, features: ['obs', 'deck'] });
         this._send(ws, { t: 'library', ...this.opts.getLibrary() });
         this._send(ws, { t: 'playing', items: this.opts.getPlaying() });
         if (this.opts.getObs) this._send(ws, { t: 'obs', ...this.opts.getObs() });
+        if (this.opts.getDeck) this._send(ws, { t: 'deck', ...this.opts.getDeck() });
         this.emit('status');
         return;
       }

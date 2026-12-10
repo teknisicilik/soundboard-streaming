@@ -10,6 +10,10 @@ const { EventEmitter } = require('events');
 
 const AUDIO_EXT = ['.mp3', '.wav', '.ogg', '.oga', '.flac', '.m4a', '.aac', '.webm', '.opus', '.mp4'];
 const MODES = ['overlap', 'restart', 'toggle', 'loop', 'hold'];
+// Deck (Stream-Deck-like page of buttons). Each button runs a list of actions.
+const DECK_ACTIONS = ['sound', 'stopAll', 'scene', 'transition', 'studio', 'stream', 'record', 'recordPause',
+  'replay', 'replaySave', 'vcam', 'mute', 'source', 'delay', 'page'];
+const TOGGLE_MODES = ['toggle', 'on', 'off'];
 const PALETTE = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b'];
 
 function newId() {
@@ -74,6 +78,9 @@ class Store extends EventEmitter {
     data.banks = Array.isArray(data.banks) ? data.banks : [];
     data.sounds = Array.isArray(data.sounds) ? data.sounds : [];
     if (data.banks.length === 0) data.banks.push({ id: newId(), name: 'Utama', color: '#3b82f6' });
+    const pages = data.deck && Array.isArray(data.deck.pages) ? data.deck.pages : [];
+    data.deck = { pages: pages.filter((p) => p && p.id).map((p) => this._cleanPage(p)) };
+    if (!data.deck.pages.length) data.deck.pages.push(this._cleanPage({ id: newId(), name: 'Utama' }));
     const bankIds = new Set(data.banks.map((b) => b.id));
     data.sounds = data.sounds.filter((s) => s && s.id && s.file).map((s) => ({
       ...this._soundDefaults(),
@@ -271,6 +278,143 @@ class Store extends EventEmitter {
     }
   }
 
+  // ---- deck --------------------------------------------------------------
+  _cleanPage(p) {
+    return {
+      id: String(p.id),
+      name: String(p.name || 'Halaman').slice(0, 40),
+      cols: clamp(p.cols, 2, 10, 4),
+      buttons: (Array.isArray(p.buttons) ? p.buttons : []).filter((b) => b && b.id).map((b) => this._cleanButton(b)),
+    };
+  }
+
+  _cleanButton(b) {
+    return {
+      id: String(b.id),
+      label: String(b.label || '').slice(0, 40),
+      emoji: String(b.emoji || '').slice(0, 8),
+      color: String(b.color || '#334155').slice(0, 16),
+      hotkey: String(b.hotkey || '').slice(0, 60),
+      actions: (Array.isArray(b.actions) ? b.actions : []).map((a) => this._cleanAction(a)).filter(Boolean).slice(0, 20),
+    };
+  }
+
+  _cleanAction(a) {
+    if (!a || !DECK_ACTIONS.includes(a.type)) return null;
+    const out = { type: a.type };
+    const str = (v, n = 120) => String(v == null ? '' : v).slice(0, n);
+    if (a.type === 'sound') out.id = str(a.id, 40);
+    if (a.type === 'scene') out.name = str(a.name);
+    if (a.type === 'mute') out.input = str(a.input);
+    if (a.type === 'source') { out.scene = str(a.scene); out.source = str(a.source); }
+    if (a.type === 'delay') out.ms = clamp(a.ms, 0, 10000, 500);
+    if (a.type === 'page') out.page = str(a.page, 40);
+    if (['studio', 'stream', 'record', 'replay', 'vcam', 'mute', 'source'].includes(a.type)) {
+      out.mode = TOGGLE_MODES.includes(a.mode) ? a.mode : 'toggle';
+    }
+    return out;
+  }
+
+  getPage(id) {
+    return this.data.deck.pages.find((p) => p.id === id);
+  }
+
+  getButton(id) {
+    for (const p of this.data.deck.pages) {
+      const b = p.buttons.find((x) => x.id === id);
+      if (b) return b;
+    }
+    return null;
+  }
+
+  addPage(name) {
+    const page = this._cleanPage({ id: newId(), name: name || `Halaman ${this.data.deck.pages.length + 1}` });
+    this.data.deck.pages.push(page);
+    this.changed('deck');
+    return page;
+  }
+
+  updatePage(id, patch) {
+    const p = this.getPage(id);
+    if (!p) return null;
+    if (patch.name != null) p.name = String(patch.name).slice(0, 40) || p.name;
+    if (patch.cols != null) p.cols = clamp(patch.cols, 2, 10, p.cols);
+    this.changed('deck');
+    return p;
+  }
+
+  movePage(id, toIndex) {
+    const pages = this.data.deck.pages;
+    const i = pages.findIndex((p) => p.id === id);
+    if (i < 0) return;
+    const [page] = pages.splice(i, 1);
+    pages.splice(clamp(toIndex, 0, pages.length, pages.length), 0, page);
+    this.changed('deck');
+  }
+
+  deletePage(id) {
+    if (this.data.deck.pages.length <= 1) return false;
+    this.data.deck.pages = this.data.deck.pages.filter((p) => p.id !== id);
+    this.changed('deck');
+    return true;
+  }
+
+  /** Adds one button, or several when given an array. */
+  addButton(pageId, btn) {
+    const page = this.getPage(pageId) || this.data.deck.pages[0];
+    const list = (Array.isArray(btn) ? btn : [btn || {}]).map((b) => this._cleanButton({ ...b, id: newId() }));
+    page.buttons.push(...list);
+    this.changed('deck');
+    return Array.isArray(btn) ? list : list[0];
+  }
+
+  updateButton(id, patch) {
+    const b = this.getButton(id);
+    if (!b) return null;
+    const next = this._cleanButton({ ...b, ...patch, id });
+    Object.assign(b, next);
+    if (patch.pageId) {
+      const to = this.getPage(patch.pageId);
+      const from = this.data.deck.pages.find((p) => p.buttons.includes(b));
+      if (to && from && to !== from) {
+        from.buttons = from.buttons.filter((x) => x !== b);
+        to.buttons.push(b);
+      }
+    }
+    this.changed('deck');
+    return b;
+  }
+
+  duplicateButton(id) {
+    const b = this.getButton(id);
+    if (!b) return null;
+    const page = this.data.deck.pages.find((p) => p.buttons.includes(b));
+    const copy = this._cleanButton({ ...JSON.parse(JSON.stringify(b)), id: newId(), hotkey: '' });
+    page.buttons.splice(page.buttons.indexOf(b) + 1, 0, copy);
+    this.changed('deck');
+    return copy;
+  }
+
+  // Place button `id` before `beforeId`, or at the end of `pageId` when beforeId is null.
+  moveButton(id, beforeId, pageId) {
+    const b = this.getButton(id);
+    if (!b || id === beforeId) return;
+    for (const p of this.data.deck.pages) p.buttons = p.buttons.filter((x) => x !== b);
+    const target = beforeId && this.data.deck.pages.find((p) => p.buttons.some((x) => x.id === beforeId));
+    if (target) target.buttons.splice(target.buttons.findIndex((x) => x.id === beforeId), 0, b);
+    else (this.getPage(pageId) || this.data.deck.pages[0]).buttons.push(b);
+    this.changed('deck');
+  }
+
+  deleteButton(id) {
+    for (const p of this.data.deck.pages) p.buttons = p.buttons.filter((x) => x.id !== id);
+    this.changed('deck');
+  }
+
+  remoteDeck() {
+    return { pages: this.data.deck.pages };
+  }
+
   // ---- settings ----------------------------------------------------------
   updateSettings(patch) {
     const st = this.data.settings;
@@ -326,4 +470,4 @@ function prettifyName(name) {
     .slice(0, 60) || 'Sound';
 }
 
-module.exports = { Store, AUDIO_EXT, MODES, newId };
+module.exports = { Store, AUDIO_EXT, MODES, DECK_ACTIONS, newId };

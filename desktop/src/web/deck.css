@@ -1,0 +1,83 @@
+/* Deck buttons (shared by the desktop window and the web remote). */
+.dk-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+.dk-btn {
+  --c: #334155;
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px;
+  text-align: center;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 58%, #0b0f17), color-mix(in srgb, var(--c) 22%, #0b0f17));
+  border: 1px solid color-mix(in srgb, var(--c) 65%, transparent);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .4);
+  transition: transform .06s, box-shadow .15s, filter .15s, opacity .15s;
+}
+.dk-btn:hover { filter: brightness(1.12); }
+.dk-btn.down { transform: scale(.94); filter: brightness(1.3); }
+.dk-emoji { font-size: clamp(18px, 30cqi, 64px); line-height: 1.1; pointer-events: none; }
+.dk-label {
+  font-weight: 700;
+  font-size: clamp(10px, 11cqi, 17px);
+  line-height: 1.15;
+  max-height: 2.3em;
+  overflow: hidden;
+  word-break: break-word;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+  pointer-events: none;
+}
+.dk-badge {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 92%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(9px, 8.5cqi, 12px);
+  font-weight: 800;
+  letter-spacing: .3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .55);
+  pointer-events: none;
+}
+.dk-badge[hidden] { display: none; }
+.dk-btn.live { border: 2px solid #ef4444; box-shadow: 0 0 0 2px #ef4444, 0 0 22px rgba(239, 68, 68, .55); }
+.dk-btn.live .dk-badge { background: #ef4444; color: #fff; }
+.dk-btn.green { border: 2px solid #22c55e; box-shadow: 0 0 0 2px #22c55e, 0 0 18px rgba(34, 197, 94, .45); }
+.dk-btn.green .dk-badge { background: #16a34a; color: #fff; }
+.dk-btn.amber { border: 2px solid #f59e0b; box-shadow: 0 0 0 2px #f59e0b; }
+.dk-btn.amber .dk-badge { background: #d97706; color: #fff; }
+.dk-btn.playing { box-shadow: 0 0 0 2px var(--c), 0 0 24px color-mix(in srgb, var(--c) 75%, transparent); filter: brightness(1.15); }
+.dk-btn.dim { opacity: .5; }
+.dk-btn.nobs { opacity: .45; }
+.dk-add {
+  aspect-ratio: 1;
+  border-radius: 16px;
+  border: 2px dashed #34446a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  color: #8a96ad;
+  cursor: pointer;
+  background: none;
+}
+.dk-add:hover { border-color: #6366f1; color: #e6ebf5; }

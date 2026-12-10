@@ -187,6 +187,25 @@ async function main() {
   } else {
     console.log('SKIP  OBS tidak terhubung — tes kontrol OBS dilewati');
   }
+
+  // 9. Deck
+  check('Server mengumumkan fitur deck', (welcome.features || []).includes('deck'));
+  const dk = await s.wait((m) => m.t === 'deck');
+  check('Deck dikirim saat connect', Array.isArray(dk.pages) && dk.pages.length > 0, `${dk.pages.length} halaman, ${dk.pages.reduce((n, p) => n + p.buttons.length, 0)} tombol`);
+  s.send({ t: 'deckDown', id: 'tidak-ada' });
+  const de = await s.wait((m) => m.t === 'toast' && m.err);
+  check('Tombol deck tidak dikenal → error', !!de, de.msg);
+  const sceneBtn = o.state === 'connected' && dk.pages.flatMap((p) => p.buttons).find((b) => b.actions.length === 1 && b.actions[0].type === 'scene' && b.actions[0].name !== o.program && o.scenes.includes(b.actions[0].name));
+  if (sceneBtn) {
+    const t2 = Date.now();
+    s.send({ t: 'deckDown', id: sceneBtn.id });
+    s.send({ t: 'deckUp', id: sceneBtn.id });
+    const ds = await s.wait((m) => m.t === 'obs' && m.program === sceneBtn.actions[0].name);
+    check('Tombol deck ganti scene', !!ds, `${sceneBtn.actions[0].name}, ${Date.now() - t2} ms`);
+    s.send({ t: 'obs', a: 'scene', name: o.program });
+  } else {
+    console.log('SKIP  tidak ada tombol deck berisi scene');
+  }
   s.ws.close();
 
   const failed = results.filter((r) => !r.ok).length;

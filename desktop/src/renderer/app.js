@@ -302,6 +302,7 @@ function onPlayingChange(items) {
     }
   }
   state.playing = now;
+  if (window.deckOnPlaying) window.deckOnPlaying();
 }
 
 function animate() {
@@ -686,6 +687,7 @@ async function applyLibrary(lib) {
   renderGrid();
   if (state.editingId) fillEditor(false);
   if (!$('#settingsModal').classList.contains('hidden')) fillSettings(false);
+  if (window.deckOnLibrary) window.deckOnLibrary();
 }
 
 // ---------------------------------------------------------------------------

@@ -8,6 +8,7 @@ const { Store } = require('./store');
 const { RemoteServer } = require('./server');
 const { AdbWatcher, findAdb } = require('./adb');
 const { ObsClient } = require('./obs');
+const { DeckRunner } = require('./deck-runner');
 
 const ROOT = path.join(__dirname, '..', '..');
 const ASSETS = path.join(ROOT, 'assets');
@@ -37,6 +38,7 @@ let store;
 let server;
 let adb;
 let obs;
+let deck;
 let playing = []; // [{id, pos, dur, loop}] as last reported by the audio engine
 let registeredHotkeys = [];
 
@@ -82,6 +84,11 @@ function registerHotkeys() {
     }
   };
   tryRegister(store.settings.stopAllHotkey, () => engine({ t: 'stopAll' }), 'Stop All');
+  for (const p of store.data.deck.pages) {
+    for (const b of p.buttons) {
+      if (b.hotkey) tryRegister(b.hotkey, () => deck.down(b.id), 'Deck: ' + (b.label || p.name));
+    }
+  }
   for (const s of store.data.sounds) {
     if (s.hotkey) tryRegister(s.hotkey, () => engine({ t: 'play', id: s.id, source: 'hotkey' }), s.name);
   }
@@ -91,6 +98,15 @@ function registerHotkeys() {
 // ---- remote commands --------------------------------------------------------
 function onRemoteCommand(msg, _meta, reply) {
   switch (msg.t) {
+    case 'deckDown':
+      if (typeof msg.id !== 'string') break;
+      deck.down(msg.id).then((errs) => {
+        for (const e of errs) reply({ t: 'toast', msg: e, err: true });
+      });
+      break;
+    case 'deckUp':
+      if (typeof msg.id === 'string') deck.up(msg.id);
+      break;
     case 'obs':
       if (typeof msg.a !== 'string') break;
       if (msg.a === 'sceneSound') {
@@ -282,6 +298,15 @@ function setupIpc() {
       case 'patchSounds': return store.patchSounds(...args);
       case 'moveSound': return store.moveSound(...args);
       case 'deleteSound': return store.deleteSound(...args);
+      case 'addPage': return store.addPage(...args);
+      case 'updatePage': return store.updatePage(...args);
+      case 'movePage': return store.movePage(...args);
+      case 'deletePage': return store.deletePage(...args);
+      case 'addButton': return store.addButton(...args);
+      case 'updateButton': return store.updateButton(...args);
+      case 'duplicateButton': return store.duplicateButton(...args);
+      case 'moveButton': return store.moveButton(...args);
+      case 'deleteButton': return store.deleteButton(...args);
       default: throw new Error('unknown op ' + op);
     }
   });
@@ -324,6 +349,9 @@ function setupIpc() {
   ipcMain.handle('adb:launch', (_e, serial) => adb.launchApp(serial));
   ipcMain.handle('obs:refresh', () => obs.refreshAll());
   ipcMain.handle('obs:cmd', (_e, cmd) => obs.command(cmd || {}));
+  ipcMain.handle('obs:sources', (_e, scene) => obs.sceneSources(scene));
+  ipcMain.handle('deck:down', (_e, id) => deck.down(id));
+  ipcMain.handle('deck:up', (_e, id) => deck.up(id));
   ipcMain.handle('obs:sceneSound', (_e, scene, id) => setSceneSound(scene, id));
   ipcMain.handle('hotkeys:suspend', (_e, on) => { if (on) globalShortcut.unregisterAll(); else registerHotkeys(); });
 
@@ -361,6 +389,7 @@ app.whenReady().then(() => {
     getLibrary: () => store.remoteLibrary(),
     getPlaying: () => playing,
     getObs: () => obs.snapshot(),
+    getDeck: () => store.remoteDeck(),
     webDir: path.join(__dirname, '..', 'web'),
     onUpload: (buf, name, bankId) => {
       const s = store.importBuffer(buf, name, bankId);
@@ -388,6 +417,7 @@ app.whenReady().then(() => {
     send('obs:live', snap);
   });
   obs.on('program', onProgramScene);
+  deck = new DeckRunner({ store, obs, engine });
   obs.on('notice', (msg) => {
     send('toast', 'OBS: ' + msg);
     server.broadcast({ t: 'toast', msg: 'OBS: ' + msg });
@@ -395,7 +425,10 @@ app.whenReady().then(() => {
 
   store.on('changed', (what) => {
     send('lib:changed', store.data);
-    if (what === 'library') {
+    if (what === 'deck') {
+      server.broadcast({ t: 'deck', ...store.remoteDeck() });
+      registerHotkeys();
+    } else if (what === 'library') {
       server.broadcast({ t: 'library', ...store.remoteLibrary() });
       registerHotkeys();
     } else {

@@ -5,6 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: data:;" />
   <title>Soundboard Streaming</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="../web/deck.css" />
 </head>
 <body>
   <header class="topbar">
@@ -14,6 +15,11 @@
         <strong>Soundboard Streaming</strong>
         <span id="version" class="muted"></span>
       </div>
+    </div>
+
+    <div class="views" id="views">
+      <button data-v="deck">🎛️ Deck</button>
+      <button data-v="sound">🎵 Soundboard</button>
     </div>
 
     <div class="chips">
@@ -41,11 +47,20 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <div class="side-title">
-        <span>Bank</span>
-        <button class="btn small" id="addBank" title="Tambah bank">＋</button>
+      <div id="soundSide" class="side-part">
+        <div class="side-title">
+          <span>Bank</span>
+          <button class="btn small" id="addBank" title="Tambah bank">＋</button>
+        </div>
+        <ul id="banks" class="banks"></ul>
       </div>
-      <ul id="banks" class="banks"></ul>
+      <div id="deckSide" class="side-part hidden">
+        <div class="side-title">
+          <span>Halaman deck</span>
+          <button class="btn small" id="addPage" title="Tambah halaman">＋</button>
+        </div>
+        <ul id="pages" class="banks"></ul>
+      </div>
 
       <div class="connect-card" id="connectCard">
         <div class="cc-title">Hubungkan HP</div>
@@ -57,6 +72,26 @@
     </aside>
 
     <main class="content" id="content">
+      <div id="deckMain" class="deck-main hidden">
+        <div class="toolbar">
+          <h1 id="pageTitle">Deck</h1>
+          <div class="spacer"></div>
+          <label class="muted tiny size-ctl">Kolom
+            <select id="deckCols"></select>
+          </label>
+          <label class="muted tiny size-ctl">Ukuran
+            <input type="range" id="deckSize" min="90" max="260" step="10" />
+          </label>
+          <button class="btn" id="deckFill">⚡ Isi otomatis</button>
+          <button class="btn primary" id="deckAdd">＋ Tombol</button>
+        </div>
+        <div class="deck-scroll">
+          <div id="deckGrid" class="dk-grid"></div>
+          <div class="muted tiny deck-tip">Klik = jalankan · klik kanan / ⋯ = edit · seret = ubah urutan (atau ke halaman lain di kiri) · tombol yang sama muncul di tab Deck web remote di HP</div>
+        </div>
+      </div>
+
+      <div id="soundMain" class="sound-main">
       <div class="toolbar">
         <h1 id="bankTitle">Bank</h1>
         <input type="search" id="search" placeholder="Cari sound…" />
@@ -80,6 +115,7 @@
       </div>
 
       <div id="dropOverlay" class="drop-overlay hidden"><div>Lepas untuk import ke bank ini</div></div>
+      </div>
     </main>
 
     <aside class="obs-panel hidden" id="obsPanel"></aside>
@@ -139,6 +175,67 @@
         <div class="spacer"></div>
         <button class="btn" id="edPreview">▶ Coba</button>
         <button class="btn primary" data-close>Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deck button editor -->
+  <div class="modal hidden" id="deckModal">
+    <div class="dialog deck-dialog">
+      <div class="dialog-head">
+        <h2>Edit tombol deck</h2>
+        <button class="btn icon" data-close>✕</button>
+      </div>
+      <div class="dialog-body form">
+        <div class="dk-edit-top">
+          <div id="dkPreview" class="dk-preview"></div>
+          <div class="dk-edit-fields">
+            <label>Label <input id="dkLabel" maxlength="40" placeholder="otomatis" /></label>
+            <div class="row2">
+              <label>Emoji / ikon <input id="dkEmoji" maxlength="8" placeholder="otomatis" /></label>
+              <label>Halaman <select id="dkPage"></select></label>
+            </div>
+          </div>
+        </div>
+        <label>Warna <div class="swatches" id="dkColors"></div></label>
+        <label>Hotkey global
+          <div class="hotkey-row">
+            <input id="dkHotkey" readonly placeholder="Klik lalu tekan kombinasi" />
+            <button class="btn small" id="dkHotkeyClear" type="button">Hapus</button>
+          </div>
+        </label>
+        <div class="dk-actions-head">
+          <b>Aksi</b> <span class="muted tiny">dijalankan berurutan saat tombol ditekan</span>
+        </div>
+        <div id="dkActions" class="dk-actions"></div>
+        <div class="row dk-add-action">
+          <select id="dkNewType"></select>
+          <button class="btn small" id="dkAddAction" type="button">＋ Tambah aksi</button>
+        </div>
+        <div class="muted tiny">Contoh: <i>Putar sound "whoosh"</i> → <i>Tunggu 300 ms</i> → <i>Ganti scene "BRB"</i>, jadi sound transisi terdengar sebelum scene berganti.</div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn danger" id="dkDelete">Hapus</button>
+        <button class="btn" id="dkDuplicate">⧉ Duplikat</button>
+        <div class="spacer"></div>
+        <button class="btn" id="dkTest">▶ Coba</button>
+        <button class="btn primary" data-close>Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deck auto fill -->
+  <div class="modal hidden" id="fillModal">
+    <div class="dialog narrow">
+      <div class="dialog-head">
+        <h2>⚡ Isi otomatis</h2>
+        <button class="btn icon" data-close>✕</button>
+      </div>
+      <div class="dialog-body form" id="fillBody"></div>
+      <div class="dialog-foot">
+        <div class="spacer"></div>
+        <button class="btn" data-close>Batal</button>
+        <button class="btn primary" id="fillGo">Tambahkan ke halaman ini</button>
       </div>
     </div>
   </div>
@@ -251,5 +348,7 @@
   <script src="audio.js"></script>
   <script src="app.js"></script>
   <script src="obs-panel.js"></script>
+  <script src="../web/deck.js"></script>
+  <script src="deck-view.js"></script>
 </body>
 </html>

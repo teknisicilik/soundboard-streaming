@@ -1,7 +1,7 @@
 {
   "name": "soundboard-streaming",
   "productName": "Soundboard Streaming",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Soundboard untuk streaming di Windows, dikendalikan dari Android lewat WiFi atau USB.",
   "main": "src/main/main.js",
   "author": "Teknisi Cilik",
@@ -10,6 +10,7 @@
     "start": "electron .",
     "test:protocol": "node test/protocol-test.js",
     "test:obs": "node test/obs-test.js",
+    "test:deck": "node test/deck-test.js",
     "mock:obs": "node test/mock-obs.js",
     "dist": "node scripts/copy-adb.js && electron-builder --win portable",
     "dist:all": "node scripts/copy-adb.js && electron-builder --win nsis portable",

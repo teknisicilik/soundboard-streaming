@@ -11,15 +11,25 @@ Tekan tombol di HP, suara keluar di PC, dan bisa langsung masuk ke OBS atau Disc
 <a href="../../releases/latest"><b>⬇ Download versi terbaru</b></a>
 </p>
 
-![Aplikasi desktop](docs/desktop.png)
+![Deck di aplikasi PC](docs/deck-desktop.png)
+
+| Deck di HP (web remote) | Panel OBS di PC |
+|---|---|
+| <img src="docs/deck-web.png" width="300" /> | <img src="docs/obs-panel.png" width="260" /> |
+
+<details><summary>Screenshot lain</summary>
+
+![Soundboard di aplikasi PC](docs/desktop.png)
 
 | Remote Android | Pilih koneksi |
 |---|---|
 | <img src="docs/android-board.png" width="280" /> | <img src="docs/android-connect.png" width="280" /> |
 
-| Panel OBS di PC | Tab OBS di web remote |
-|---|---|
-| <img src="docs/obs-panel.png" width="280" /> | <img src="docs/web-obs.png" width="280" /> |
+| Tab OBS di web remote |
+|---|
+| <img src="docs/web-obs.png" width="280" /> |
+
+</details>
 
 ---
 
@@ -30,6 +40,7 @@ Tekan tombol di HP, suara keluar di PC, dan bisa langsung masuk ke OBS atau Disc
 - [Menghubungkan HP](#menghubungkan-hp)
 - [Supaya suara masuk ke OBS / Discord](#supaya-suara-masuk-ke-obs--discord)
 - [Mengelola sound](#mengelola-sound)
+- [Deck (ala Stream Deck)](#deck-ala-stream-deck)
 - [Integrasi OBS](#integrasi-obs)
 - [Hotkey keyboard](#hotkey-keyboard)
 - [Masalah umum](#masalah-umum)
@@ -39,6 +50,13 @@ Tekan tombol di HP, suara keluar di PC, dan bisa langsung masuk ke OBS atau Disc
 ---
 
 ## Fitur
+
+**🎛️ Deck (ala Stream Deck)**
+- Halaman berisi kotak-kotak tombol yang bisa diisi apa saja: **sound**, **ganti scene**, **transisi**, **stream/rekam**, **mute mic**, **tampil/sembunyi source**, **simpan replay**, **STOP**, atau **pindah halaman**.
+- Satu tombol bisa menjalankan **beberapa aksi berurutan** (misalnya sound whoosh → tunggu 300 ms → pindah ke scene BRB → sembunyikan webcam).
+- Tombol **menyala sesuai keadaan**: scene yang sedang tayang (merah, TAYANG), LIVE/REC dengan timer, mic yang di-mute, dan sound yang sedang main.
+- **⚡ Isi otomatis**: buat tombol untuk semua scene OBS, stream/rekam, mute, dan sound dalam satu klik.
+- Tampil di app PC dan di HP (web remote), plus **hotkey global** per tombol.
 
 **Desktop (Windows)**
 - Grid pad yang besar dan berwarna: emoji, label, warna, dan bisa diurutkan dengan drag & drop.
@@ -64,7 +82,8 @@ Tekan tombol di HP, suara keluar di PC, dan bisa langsung masuk ke OBS atau Disc
 - Getar saat ditekan, layar tetap menyala, dan **auto-reconnect**.
 - **Kirim sound dari HP** langsung ke library di PC.
 
-**Web remote (tanpa install app)**: scan QR di PC pakai kamera HP mana pun (Android, iPhone, tablet), dan soundboard langsung terbuka di browser. Ada dua tab:
+**Web remote (tanpa install app)**: scan QR di PC pakai kamera HP mana pun (Android, iPhone, tablet), dan soundboard langsung terbuka di browser. Ada tiga tab:
+- **🎛️ Deck**: tombol deck yang kamu susun di PC. Ini tab utama untuk dipakai saat live.
 - **🎵 Soundboard**: pad, bank, volume master, STOP, kirim sound ke PC.
 - **🎬 OBS**: semua kontrol OBS di atas (scene, stream, rekam, replay, mixer, source) plus pengaturan *sound saat pindah scene*. Mulai/stop stream selalu meminta konfirmasi supaya tidak tertekan tanpa sengaja.
 
@@ -166,6 +185,49 @@ Di app HP, tombol **⚙︎ (Tune)** mengaktifkan *mode atur volume*: ketuk pad u
 
 ---
 
+## Deck (ala Stream Deck)
+
+Deck adalah halaman berisi tombol besar yang bisa kamu isi bebas, mirip Stream Deck. Satu ketukan cukup untuk ganti scene, memutar sound, mute mic, dan sebagainya, tanpa perlu membuka tab OBS dulu.
+
+### Membuat tombol
+1. Di app PC, klik **🎛️ Deck** di kiri atas.
+2. Cara cepat: klik **⚡ Isi otomatis**, centang yang diinginkan (scene OBS, stream/rekam, mute, STOP, atau semua sound dari satu bank), lalu klik **Tambahkan**.
+3. Atau klik **＋ Tombol** / kotak **＋**. Editor terbuka:
+   - **Label & emoji** boleh dikosongkan, nanti terisi otomatis dari aksi pertama (nama scene, nama sound, dan sebagainya).
+   - Pilih **warna**, **halaman**, dan **hotkey global** kalau perlu.
+   - Di bagian **Aksi**, pilih jenis aksi lalu klik **＋ Tambah aksi**. Aksi dijalankan berurutan dari atas ke bawah, dan urutannya bisa diubah dengan ↑ ↓.
+   - Klik **▶ Coba** untuk menguji.
+4. Edit tombol dengan **klik kanan** atau tombol **⋯**. Ubah urutan dengan **seret**, atau seret ke nama halaman di kiri untuk memindahkannya.
+5. **Kolom** dan **Ukuran** di kanan atas mengatur tata letak. Jumlah kolom ikut tampil di HP.
+
+### Jenis aksi
+| Aksi | Keterangan |
+|---|---|
+| 🔊 Putar sound | Memutar sound dari library, mengikuti mode pad-nya (hold = bunyi selama tombol ditahan) |
+| ⏹️ Stop semua sound | Sama seperti tombol STOP |
+| 🎬 Ganti scene OBS | Langsung tayang (juga saat studio mode aktif) |
+| ✨ Transisi | Preview → Program (studio mode) |
+| 📡 Stream · ⏺️ Rekam · ⏪ Replay buffer · 📷 Virtual camera · 🎞️ Studio mode | Mode *Toggle*, *Mulai/nyalakan*, atau *Stop/matikan* |
+| ⏸️ Jeda/lanjut rekam · 💾 Simpan replay | |
+| 🎙️ Mute audio OBS | Pilih sumber audio, lalu mode *Toggle / Mute / Unmute* |
+| 👁️ Tampil/sembunyi source | Pilih scene (kosong = scene yang sedang tayang) dan nama source |
+| ⏱️ Tunggu | Jeda 0–10.000 ms di antara aksi |
+| 📁 Buka halaman deck | Pindah ke halaman lain (seperti folder di Stream Deck) |
+
+### Contoh tombol
+- **BRB dengan sound transisi:** 🔊 whoosh → ⏱️ 300 ms → 🎬 BRB → 👁️ sembunyikan *Webcam*.
+- **Mulai acara:** 🎬 Starting Soon → 📡 Stream: mulai → 🔊 jingle.
+- **Panik:** 🎙️ Mic: mute → ⏹️ stop semua sound → 🎬 BRB.
+- **Folder meme:** buat halaman *Meme* berisi tombol sound, lalu di halaman utama buat tombol 📁 *Buka halaman: Meme*, dan di halaman *Meme* buat tombol ⬅️ *Kembali*.
+
+### Lampu tombol
+Tombol menyala sesuai keadaan dari aksi pertamanya: scene yang sedang tayang (**TAYANG**, merah), scene di preview (**PREVIEW**, hijau), **LIVE / REC** beserta timer, **MUTE**, source yang **TERSEMBUNYI**, dan sound yang sedang main (▶). Tombol OBS tampil redup saat OBS belum terhubung.
+
+### Di HP
+Buka web remote (scan QR di PC), tab **🎛️ Deck**. Halaman tampil sebagai pilihan di atas. Tombol stream selalu meminta konfirmasi supaya siaran tidak mulai atau berhenti karena tertekan tanpa sengaja.
+
+---
+
 ## Integrasi OBS
 
 ### Menyambungkan
@@ -244,6 +306,7 @@ npm install
 npm start                 # jalankan
 npm run test:protocol     # (app harus berjalan) tes discovery, PIN, upload, play/stop, OBS
 npm run test:obs          # tes kontrol OBS terhadap server OBS tiruan (tanpa OBS asli)
+npm run test:deck         # tes penyimpanan deck + eksekusi aksi (pakai OBS tiruan)
 npm run mock:obs          # jalankan OBS tiruan di ws://127.0.0.1:4475 (password test123)
 npm run dist              # build portable ke desktop/dist (dist:all = + installer)
 ```

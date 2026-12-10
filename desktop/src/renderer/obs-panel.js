@@ -218,6 +218,7 @@ function obsStatsText(o) {
 (async function setupObsPanel() {
   const init = await sb.init();
   obsUi.snap = init.obs;
+  if (window.deckOnPlaying) window.deckOnPlaying();
   sb.onObs((snap) => {
     obsUi.snap = snap;
     renderObsPanel();

@@ -123,6 +123,16 @@ function createMockObs({ port = 4475, password = 'test123' } = {}) {
         need(list, 'No source was found');
         return { sceneItems: list.map((it, i) => ({ sceneItemId: it.id, sourceName: it.source, sceneItemEnabled: it.enabled, sceneItemIndex: list.length - 1 - i, isGroup: false })).reverse() };
       }
+      case 'GetSceneItemId': {
+        const it = (state.items[data.sceneName] || []).find((x) => x.source === data.sourceName);
+        need(it, 'No scene items were found');
+        return { sceneItemId: it.id };
+      }
+      case 'GetSceneItemEnabled': {
+        const it = (state.items[data.sceneName] || []).find((x) => x.id === data.sceneItemId);
+        need(it, 'No scene item was found');
+        return { sceneItemEnabled: it.enabled };
+      }
       case 'SetSceneItemEnabled': {
         const it = (state.items[data.sceneName] || []).find((x) => x.id === data.sceneItemId);
         need(it, 'No scene item was found');

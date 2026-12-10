@@ -7,6 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <link rel="manifest" href="/manifest.json" />
 <link rel="icon" href="/icon.png" />
+<link rel="stylesheet" href="/deck.css" />
 <title>Soundboard Remote</title>
 <style>
   :root { --bg:#0b0f17; --panel:#121826; --panel2:#182033; --line:#243049; --text:#e6ebf5; --muted:#8a96ad; --accent:#6366f1; --danger:#ef4444; --ok:#22c55e; }
@@ -41,6 +42,13 @@
   .toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 14px; }
   .mode { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); }
   .mode button { flex: 1; padding: 10px; background: none; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; }
+  #deckView { padding: 10px; padding-bottom: 30px; }
+  #deckView .dk-grid { gap: 8px; }
+  .dk-btn { border-radius: 14px; }
+  .dpages { display: flex; gap: 6px; overflow-x: auto; padding: 0 0 10px; scrollbar-width: none; }
+  .dpages button { background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; white-space: nowrap; font-size: 14px; }
+  .dpages button.on { background: var(--accent); border-color: var(--accent); }
+  .dempty { color: var(--muted); text-align: center; padding: 40px 16px; }
   .mode button.on { color: var(--text); border-bottom-color: var(--accent); }
   #obs { padding: 12px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 40px; }
   .oh { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; display: flex; justify-content: space-between; align-items: center; }
@@ -77,7 +85,8 @@
     <span id="status">Menghubungkan…</span>
     <button id="stop">■ STOP</button>
   </header>
-  <nav class="mode" id="mode"><button data-m="sound" class="on">🎵 Soundboard</button><button data-m="obs">🎬 OBS</button></nav>
+  <nav class="mode" id="mode"><button data-m="deck" class="on">🎛️ Deck</button><button data-m="sound">🎵 Sound</button><button data-m="obs">🎬 OBS</button></nav>
+  <main id="deckView" class="hidden"><nav class="dpages" id="dpages"></nav><div class="dk-grid" id="dgrid"></div></main>
   <div id="soundView">
   <nav class="tabs" id="tabs"></nav>
   <div class="vol">Master <input type="range" id="master" min="0" max="1.5" step="0.01" /><span id="mv">100%</span></div>
@@ -94,6 +103,7 @@
   </div>
   <div class="toast hidden" id="toast"></div>
 
+<script src="/deck.js"></script>
 <script>
 (() => {
   const $ = (s) => document.querySelector(s);
@@ -102,7 +112,8 @@
   let ws = null, lib = { banks: [], sounds: [] }, bankId = localStorage.getItem('sbs_bank') || '';
   let playing = new Map(); // id -> {pos, dur, loop, at}
   let retry = 0, masterDragging = false;
-  let obs = null, obsShape = '', ssOpen = false, view = localStorage.getItem('sbs_view') || 'sound';
+  let obs = null, obsShape = '', ssOpen = false, view = localStorage.getItem('sbs_view') || 'deck';
+  let deck = { pages: [] }, deckPageId = localStorage.getItem('sbs_dpage') || '';
 
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
@@ -119,14 +130,15 @@
       const m = JSON.parse(ev.data);
       if (m.t === 'welcome') { retry = 0; localStorage.setItem('sbs_pin', pin); $('#pinBox').classList.add('hidden'); setStatus('Terhubung ke ' + m.server, 'ok'); }
       else if (m.t === 'error' && m.code === 'bad_pin') { pin = ''; localStorage.removeItem('sbs_pin'); $('#pinBox').classList.remove('hidden'); setStatus('PIN salah', 'bad'); }
-      else if (m.t === 'library') { lib = m; render(); setMaster(m.master); obsShape = ''; renderObs(); }
+      else if (m.t === 'library') { lib = m; render(); setMaster(m.master); obsShape = ''; renderObs(); renderDeck(); }
       else if (m.t === 'master') setMaster(m.v);
-      else if (m.t === 'obs') { obs = m; renderObs(); }
+      else if (m.t === 'obs') { obs = m; renderObs(); deckState(); }
+      else if (m.t === 'deck') { deck = m; renderDeck(); }
       else if (m.t === 'toast') toast(m.msg);
       else if (m.t === 'playing') {
         const now = performance.now(); playing = new Map();
         for (const i of m.items) playing.set(i.id, { ...i, at: now });
-        markPlaying();
+        markPlaying(); deckState();
       }
     };
     ws.onclose = () => {
@@ -215,6 +227,8 @@
     view = v; localStorage.setItem('sbs_view', v);
     for (const b of document.querySelectorAll('#mode button')) b.classList.toggle('on', b.dataset.m === v);
     $('#soundView').classList.toggle('hidden', v !== 'sound');
+    $('#deckView').classList.toggle('hidden', v !== 'deck');
+    if (v === 'deck') renderDeck();
     $('#uploadFab').classList.toggle('hidden', v !== 'sound');
     $('#obs').classList.toggle('hidden', v !== 'obs');
     obsShape = ''; renderObs();
@@ -295,6 +309,55 @@
     }
     box.append(h('div', { class: 'ostats' }, statsText(o)));
   }
+  // ---- Deck ----------------------------------------------------------------
+  function dctx() { return { sounds: lib.sounds, pages: deck.pages, obs, playing: new Set(playing.keys()) }; }
+  function curPage() { return deck.pages.find((p) => p.id === deckPageId) || deck.pages[0]; }
+  function renderDeck() {
+    if (view !== 'deck') return;
+    const pg = curPage();
+    const nav = $('#dpages'); nav.innerHTML = '';
+    if (deck.pages.length > 1) for (const p of deck.pages) {
+      nav.append(h('button', { class: p === pg ? 'on' : '', onclick: () => { deckPageId = p.id; localStorage.setItem('sbs_dpage', p.id); renderDeck(); } }, p.name));
+    }
+    nav.classList.toggle('hidden', deck.pages.length <= 1);
+    const grid = $('#dgrid'); grid.innerHTML = '';
+    if (!pg || !pg.buttons.length) {
+      grid.style.removeProperty('--cols');
+      grid.append(h('div', { class: 'dempty', style: 'grid-column:1/-1' }, 'Deck masih kosong. Tambahkan tombol di app PC: tab 🎛️ Deck → ＋ Tombol atau ⚡ Isi otomatis.'));
+      return;
+    }
+    const cols = innerWidth < 480 ? Math.min(pg.cols, 5) : pg.cols;
+    grid.style.setProperty('--cols', cols);
+    const ctx = dctx();
+    for (const b of pg.buttons) {
+      const node = SBDeck.render(b, ctx);
+      node.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const ask = SBDeck.needsConfirm(b, dctx());
+        if (ask && !confirm(ask)) return;
+        node.classList.add('down');
+        if (navigator.vibrate) navigator.vibrate(15);
+        send({ t: 'deckDown', id: b.id });
+        const jump = SBDeck.pageJump(b);
+        if (jump && deck.pages.some((p) => p.id === jump)) { deckPageId = jump; localStorage.setItem('sbs_dpage', jump); setTimeout(renderDeck, 120); }
+        if (ask) { node.classList.remove('down'); send({ t: 'deckUp', id: b.id }); }
+      });
+      const up = () => { if (!node.classList.contains('down')) return; node.classList.remove('down'); send({ t: 'deckUp', id: b.id }); };
+      node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up); node.addEventListener('pointerleave', up);
+      node.addEventListener('contextmenu', (e) => e.preventDefault());
+      grid.append(node);
+    }
+  }
+  function deckState() {
+    if (view !== 'deck') return;
+    const pg = curPage(); if (!pg) return;
+    const ctx = dctx();
+    for (const b of pg.buttons) {
+      const node = document.querySelector(`#dgrid .dk-btn[data-id="${b.id}"]`);
+      if (node) SBDeck.update(node, b, ctx);
+    }
+  }
+  addEventListener('resize', () => renderDeck());
   for (const b of document.querySelectorAll('#mode button')) b.onclick = () => setView(b.dataset.m);
   setView(view);
 
