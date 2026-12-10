@@ -87,6 +87,10 @@ fun BoardScreen(vm: MainViewModel) {
     val ping by vm.pingMs.collectAsState()
     val bankId by vm.bankId.collectAsState()
     val ui by vm.ui.collectAsState()
+    val obs by vm.obs.collectAsState()
+    val pageState by vm.page.collectAsState()
+    // Older PC apps don't send OBS state: show the soundboard only.
+    val page = if (obs == null) "sound" else pageState
     val view = LocalView.current
 
     var editMode by remember { mutableStateOf(false) }
@@ -130,18 +134,46 @@ fun BoardScreen(vm: MainViewModel) {
                     buildString {
                         append(if (usb) "USB" else "WiFi")
                         ping?.let { append(" · $it ms") }
-                        if (editMode) append(" · mode atur volume")
+                        if (editMode && page == "sound") append(" · mode atur volume")
                     },
                     color = if (editMode) Accent2 else Muted, fontSize = 12.sp,
                 )
             }
-            IconButton(
-                onClick = { editMode = !editMode },
-                colors = if (editMode) IconButtonDefaults.iconButtonColors(containerColor = Accent) else IconButtonDefaults.iconButtonColors(),
-            ) { Icon(Icons.Filled.Tune, "Atur volume pad") }
-            IconButton(onClick = { picker.launch("audio/*") }) { Icon(Icons.Filled.UploadFile, "Kirim sound ke PC") }
+            if (page == "sound") {
+                IconButton(
+                    onClick = { editMode = !editMode },
+                    colors = if (editMode) IconButtonDefaults.iconButtonColors(containerColor = Accent) else IconButtonDefaults.iconButtonColors(),
+                ) { Icon(Icons.Filled.Tune, "Atur volume pad") }
+                IconButton(onClick = { picker.launch("audio/*") }) { Icon(Icons.Filled.UploadFile, "Kirim sound ke PC") }
+            }
             IconButton(onClick = { settings = true }) { Icon(Icons.Filled.Settings, "Pengaturan") }
             IconButton(onClick = { vm.disconnect() }) { Icon(Icons.Filled.LinkOff, "Putuskan") }
+        }
+
+        // ---- page switch: soundboard / OBS
+        if (obs != null) {
+            Row(Modifier.fillMaxWidth().background(Panel)) {
+                for ((key, label) in listOf("sound" to "🎵 Soundboard", "obs" to "🎬 OBS")) {
+                    val sel = page == key
+                    Column(
+                        Modifier.weight(1f).clickable { vm.setPage(key) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val o = obs
+                        val badge = if (key == "obs" && o != null && o.streamActive) "  ● LIVE" else if (key == "obs" && o != null && o.recordActive) "  ● REC" else ""
+                        Row(Modifier.padding(vertical = 10.dp)) {
+                            Text(label, fontWeight = FontWeight.SemiBold, color = if (sel) TextMain else Muted)
+                            if (badge.isNotEmpty()) Text(badge, color = Danger, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                        Box(Modifier.fillMaxWidth().height(2.dp).background(if (sel) Accent else Color.Transparent))
+                    }
+                }
+            }
+        }
+
+        if (page == "obs") {
+            Box(Modifier.weight(1f).fillMaxWidth()) { ObsPage(vm, ui.haptics) }
+            return@Column
         }
 
         // ---- bank tabs

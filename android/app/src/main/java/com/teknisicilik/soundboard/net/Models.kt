@@ -94,3 +94,82 @@ fun parseTarget(text: String, pinOverride: String? = null): Target? {
         .firstOrNull().orEmpty()
     return Target(host = host, port = port, pin = pin)
 }
+
+// ---- OBS remote ------------------------------------------------------------
+
+data class ObsInput(val name: String, val muted: Boolean, val vol: Float)
+data class ObsItem(val id: Int, val name: String, val enabled: Boolean, val group: Boolean)
+
+data class ObsState(
+    val enabled: Boolean = false,
+    val state: String = "off", // off | connecting | connected | error
+    val error: String = "",
+    val scenes: List<String> = emptyList(),
+    val program: String = "",
+    val preview: String = "",
+    val studio: Boolean = false,
+    val streamActive: Boolean = false,
+    val streamReconnecting: Boolean = false,
+    val streamTime: Long = 0,
+    val streamKbps: Int = 0,
+    val streamDropped: Double = 0.0,
+    val recordActive: Boolean = false,
+    val recordPaused: Boolean = false,
+    val recordTime: Long = 0,
+    val replayAvailable: Boolean = false,
+    val replayActive: Boolean = false,
+    val vcamAvailable: Boolean = false,
+    val vcamActive: Boolean = false,
+    val inputs: List<ObsInput> = emptyList(),
+    val items: List<ObsItem> = emptyList(),
+    val cpu: Double = 0.0,
+    val fps: Double = 0.0,
+) {
+    val connected get() = state == "connected"
+}
+
+fun parseObs(o: JSONObject): ObsState {
+    fun strings(key: String) = o.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+    val stream = o.optJSONObject("stream") ?: JSONObject()
+    val record = o.optJSONObject("record") ?: JSONObject()
+    val replay = o.optJSONObject("replay") ?: JSONObject()
+    val vcam = o.optJSONObject("vcam") ?: JSONObject()
+    val stats = o.optJSONObject("stats") ?: JSONObject()
+    val inputs = o.optJSONArray("inputs")?.let { a ->
+        (0 until a.length()).map { i ->
+            val x = a.getJSONObject(i)
+            ObsInput(x.optString("name"), x.optBoolean("muted"), x.optDouble("vol", 1.0).toFloat())
+        }
+    } ?: emptyList()
+    val items = o.optJSONArray("items")?.let { a ->
+        (0 until a.length()).map { i ->
+            val x = a.getJSONObject(i)
+            ObsItem(x.optInt("id"), x.optString("name"), x.optBoolean("enabled"), x.optBoolean("group"))
+        }
+    } ?: emptyList()
+    return ObsState(
+        enabled = o.optBoolean("enabled"),
+        state = o.optString("state", "off"),
+        error = o.optString("error"),
+        scenes = strings("scenes"),
+        program = o.optString("program"),
+        preview = o.optString("preview"),
+        studio = o.optBoolean("studio"),
+        streamActive = stream.optBoolean("active"),
+        streamReconnecting = stream.optBoolean("reconnecting"),
+        streamTime = stream.optLong("time"),
+        streamKbps = stream.optInt("kbps"),
+        streamDropped = stream.optDouble("dropped", 0.0),
+        recordActive = record.optBoolean("active"),
+        recordPaused = record.optBoolean("paused"),
+        recordTime = record.optLong("time"),
+        replayAvailable = replay.optBoolean("available"),
+        replayActive = replay.optBoolean("active"),
+        vcamAvailable = vcam.optBoolean("available"),
+        vcamActive = vcam.optBoolean("active"),
+        inputs = inputs,
+        items = items,
+        cpu = stats.optDouble("cpu", 0.0),
+        fps = stats.optDouble("fps", 0.0),
+    )
+}

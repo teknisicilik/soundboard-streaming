@@ -33,6 +33,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val library = client.library
     val playing = client.playing
     val pingMs = client.pingMs
+    val obs = client.obs
+
+    /** Which page of the board is shown: "sound" or "obs". */
+    private val _page = MutableStateFlow(prefs.getString("page", "sound") ?: "sound")
+    val page = _page.asStateFlow()
+
+    fun setPage(p: String) {
+        _page.value = p
+        prefs.edit().putString("page", p).apply()
+    }
 
     private val _discovered = MutableStateFlow<List<DiscoveredServer>>(emptyList())
     val discovered = _discovered.asStateFlow()
@@ -85,6 +95,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         .apply()
                 }
             }
+        }
+        viewModelScope.launch {
+            client.notices.collect { toast(it) }
         }
         viewModelScope.launch {
             client.library.collect { lib ->

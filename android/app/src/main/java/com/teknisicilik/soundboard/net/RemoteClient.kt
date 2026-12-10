@@ -5,7 +5,9 @@ import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
@@ -39,6 +41,13 @@ class RemoteClient(private val scope: CoroutineScope) {
     private val _playing = MutableStateFlow<Map<String, Playing>>(emptyMap())
     val playing: StateFlow<Map<String, Playing>> = _playing.asStateFlow()
 
+    private val _obs = MutableStateFlow<ObsState?>(null)
+    /** null = the PC app is too old to offer OBS control. */
+    val obs: StateFlow<ObsState?> = _obs.asStateFlow()
+
+    private val _notices = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val notices: SharedFlow<String> = _notices
+
     private val _pingMs = MutableStateFlow<Long?>(null)
     val pingMs: StateFlow<Long?> = _pingMs.asStateFlow()
 
@@ -66,6 +75,7 @@ class RemoteClient(private val scope: CoroutineScope) {
         _state.value = ConnState.Idle
         _playing.value = emptyMap()
         _pingMs.value = null
+        _obs.value = null
     }
 
     /** Retry now (e.g. app came back to the foreground). */
@@ -164,6 +174,8 @@ class RemoteClient(private val scope: CoroutineScope) {
                 _state.value = ConnState.Failed(t, "PIN salah", badPin = true)
             }
             "library" -> _library.value = parseLibrary(o)
+            "obs" -> _obs.value = parseObs(o)
+            "toast" -> _notices.tryEmit(o.optString("msg"))
             "master" -> _library.value = _library.value.copy(master = o.optDouble("v", 1.0).toFloat())
             "playing" -> {
                 val now = SystemClock.elapsedRealtimeNanos()
@@ -209,6 +221,10 @@ class RemoteClient(private val scope: CoroutineScope) {
         )
         send(JSONObject().put("t", "volume").put("id", id).put("v", v.toDouble()))
     }
+
+    /** OBS command, see desktop/src/main/obs.js `command()`. */
+    fun obs(action: String, extra: JSONObject.() -> Unit = {}) =
+        send(JSONObject().put("t", "obs").put("a", action).apply(extra))
 
     fun currentTarget(): Target? = target
 }
