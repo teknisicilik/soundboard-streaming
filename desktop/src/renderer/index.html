@@ -48,6 +48,14 @@
     <button class="btn icon" id="openSettings" title="Pengaturan">⚙</button>
   </header>
 
+  <div id="updBar" class="upd-bar hidden">
+    <span id="updText"></span>
+    <div class="upd-progress hidden" id="updProgress"><div></div></div>
+    <button class="btn small" id="updNotes" type="button">Apa yang baru?</button>
+    <button class="btn small primary" id="updGo" type="button">Update sekarang</button>
+    <button class="btn small" id="updLater" type="button" title="Sembunyikan sampai aplikasi dibuka lagi">Nanti</button>
+  </div>
+
   <div class="layout">
     <aside class="sidebar">
       <div id="soundSide" class="side-part">
@@ -349,6 +357,17 @@
         </section>
 
         <section>
+          <h3>🔄 Update aplikasi</h3>
+          <label class="check"><input type="checkbox" id="stUpdAuto" /> Cek update otomatis (saat dibuka dan tiap 6 jam)</label>
+          <div class="row">
+            <button class="btn" id="stUpdCheck" type="button">Cek update sekarang</button>
+            <button class="btn primary hidden" id="stUpdGo" type="button">Update sekarang</button>
+            <span class="tiny muted" id="stUpdStatus" style="align-self:center"></span>
+          </div>
+          <p class="muted tiny">Update diunduh dari GitHub Releases dan dicek tanda tangannya sebelum dipasang. Sound dan pengaturan tidak berubah. Aplikasi akan restart otomatis.</p>
+        </section>
+
+        <section>
           <h3>⌨️ Umum</h3>
           <label>Hotkey STOP ALL
             <div class="hotkey-row"><input id="stStopHotkey" readonly /><button class="btn small" id="stStopHotkeyClear" type="button">Hapus</button></div>
@@ -372,5 +391,6 @@
   <script src="obs-panel.js"></script>
   <script src="../web/deck.js"></script>
   <script src="deck-view.js"></script>
+  <script src="update-ui.js"></script>
 </body>
 </html>

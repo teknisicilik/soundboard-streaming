@@ -81,3 +81,10 @@ Status: `[x]` selesai · `[ ]` belum
 - [x] Uji Discord dengan aplikasi Discord milik user (Authorize, mute & deafen lewat tombol deck)
 - [ ] Uji manual di PC streaming sungguhan (OBS asli, HP Android via WiFi & USB, VB-Cable)
 - [x] Rilis v2.0.0 (portable EXE + installer) — https://github.com/teknisicilik/soundboard-streaming/releases/tag/v2.0.0
+
+## 8. v2.0.2 — Update OTA di dalam aplikasi
+- [x] tauri-plugin-updater + kunci tanda tangan (desktop/keystore, tidak di git); latest.json di GitHub Releases
+- [x] Portable: unduh exe bertanda tangan, ganti exe sendiri, restart (`--wait-pid`); installer: NSIS mode passive
+- [x] Bar "Versi baru tersedia" + progres unduh, Pengaturan → Update (cek manual, cek otomatis tiap 6 jam)
+- [x] `npm run release` (build + tanda tangan + latest.json + rilis gh) dan `npm run test:update` (OTA lokal end-to-end)
+- [ ] Publikasikan rilis v2.0.2 (draft sudah dibuat)

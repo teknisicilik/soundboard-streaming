@@ -1,6 +1,6 @@
 [package]
 name = "soundboard-streaming"
-version = "2.0.1"
+version = "2.0.2"
 description = "Soundboard untuk streaming di Windows, dikendalikan dari Android lewat WiFi atau USB."
 authors = ["Teknisi Cilik"]
 license = "MIT"
@@ -20,6 +20,7 @@ local-ip-address = "0.6.15"
 qrcode = "0.15.0"
 rand = "0.10.5"
 reqwest = { version = "0.13.5", features = ["json", "form"] }
+semver = "1"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
@@ -29,6 +30,7 @@ tauri-plugin-dialog = "2.9.0"
 tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-updater = "2.14.1"
 tokio = { version = "1.54.2", features = ["full"] }
 tokio-tungstenite = "0.30.0"
 

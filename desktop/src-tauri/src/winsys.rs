@@ -193,6 +193,17 @@ pub fn snapshot() -> Value {
     })
 }
 
+/// Blocks until the process exits (or the timeout passes).
+pub fn wait_process_exit(pid: u32, timeout_ms: u32) {
+    use windows::Win32::System::Threading::{WaitForSingleObject, PROCESS_SYNCHRONIZE};
+    unsafe {
+        if let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+            WaitForSingleObject(h, timeout_ms);
+            let _ = CloseHandle(h);
+        }
+    }
+}
+
 // ---- programs -------------------------------------------------------------------
 
 /// Shortcuts in the Start Menu (all users + current user): (name, path), sorted by name.

@@ -321,3 +321,9 @@ a { color: var(--accent2); }
 .topbar { gap: 12px; }
 @media (max-width: 1400px) { .brand div { display: none; } .master input { width: 100px; } }
 .dialog.deck-dialog { width: 700px; }
+
+/* update bar */
+.upd-bar { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: #1e1b4b; border-bottom: 1px solid #4338ca; font-size: 13px; }
+.upd-bar #updText { flex: 1; }
+.upd-progress { width: 180px; height: 6px; background: #312e81; border-radius: 4px; overflow: hidden; }
+.upd-progress > div { height: 100%; width: 0; background: var(--accent); transition: width .15s; }

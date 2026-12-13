@@ -1,7 +1,7 @@
 {
   "name": "soundboard-streaming",
   "productName": "Soundboard Streaming",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "private": true,
   "description": "Soundboard untuk streaming di Windows, dikendalikan dari Android lewat WiFi atau USB.",
   "author": "Teknisi Cilik",
@@ -15,7 +15,9 @@
     "test": "cd src-tauri && cargo test",
     "test:e2e": "node test/e2e-test.js",
     "test:protocol": "node test/protocol-test.js",
-    "mock:obs": "node test/mock-obs.js"
+    "mock:obs": "node test/mock-obs.js",
+    "release": "node scripts/release.js",
+    "test:update": "node test/update-test.js"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",

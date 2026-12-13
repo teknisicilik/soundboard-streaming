@@ -522,6 +522,7 @@ function fillSettings(force) {
   $('#stMicVolVal').textContent = pct(st.mic.volume);
   set('#stNormalize', st.normalize, 'checked');
   set('#stTray', st.closeToTray, 'checked');
+  set('#stUpdAuto', st.checkUpdates !== false, 'checked');
   set('#stPin', st.pin);
   set('#stStopHotkey', st.stopAllHotkey);
   set('#stObsEnabled', st.obs.enabled, 'checked');

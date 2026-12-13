@@ -77,6 +77,8 @@ pub struct Settings {
     pub obs: ObsCfg,
     pub discord: DiscordCfg,
     pub close_to_tray: bool,
+    /// Look for app updates on GitHub at start and every 6 hours.
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
@@ -101,6 +103,7 @@ impl Default for Settings {
             },
             discord: DiscordCfg::default(),
             close_to_tray: true,
+            check_updates: true,
         }
     }
 }
@@ -259,6 +262,7 @@ fn settings_from(v: &Value, d: &Settings) -> Settings {
         obs: obs_from(v.get("obs"), &d.obs),
         discord: discord_from(v.get("discord"), &d.discord),
         close_to_tray: get_bool(v, "closeToTray", d.close_to_tray),
+        check_updates: get_bool(v, "checkUpdates", d.check_updates),
     }
 }
 

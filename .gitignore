@@ -25,3 +25,7 @@ android/keystore/
 Thumbs.db
 __pycache__/
 release/
+
+# Desktop update signing key — never commit
+desktop/keystore/
+*.key

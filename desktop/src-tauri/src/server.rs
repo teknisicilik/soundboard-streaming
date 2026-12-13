@@ -180,7 +180,10 @@ async fn remote_page() -> impl IntoResponse {
 
 async fn info(State(core): State<Arc<Core>>) -> impl IntoResponse {
     let port = core.server.lock().unwrap().0;
-    axum::Json(json!({ "t": "sbs", "name": hostname(), "port": port, "version": PROTOCOL_VERSION }))
+    axum::Json(json!({
+        "t": "sbs", "name": hostname(), "port": port, "version": PROTOCOL_VERSION,
+        "app": core.app.package_info().version.to_string(),
+    }))
 }
 
 fn json_reply(code: StatusCode, v: Value) -> Response {

@@ -102,6 +102,8 @@ Buka halaman [**Releases**](../../releases/latest), lalu download:
 
 **Jalankan di PC:** taruh `portable.exe` di folder sendiri (misalnya `D:\Soundboard\`), lalu jalankan. Folder `SoundboardData` akan dibuat di sebelahnya. Untuk update, cukup ganti file exe-nya, data tetap aman. Karena aplikasinya belum ditandatangani sertifikat, Windows SmartScreen mungkin menampilkan peringatan. Klik **More info → Run anyway**.
 
+**Update:** mulai v2.0.2 aplikasi mengecek update sendiri (saat dibuka dan tiap 6 jam). Kalau ada versi baru, muncul bar **🔄 Versi baru tersedia** di bawah menu atas. Klik **Update sekarang**: file diunduh dari GitHub, tanda tangannya dicek, lalu aplikasi restart di versi baru. Versi portable mengganti file exe-nya sendiri, dan versi installer menjalankan installer secara otomatis. Sound dan pengaturan tidak berubah. Cek manual atau matikan cek otomatis ada di ⚙️ Pengaturan → 🔄 Update aplikasi. Dari v2.0.1 ke bawah, update satu kali secara manual (ganti exe-nya).
+
 **Install di Android:** salin file `.apk` ke HP lalu buka. Kalau diminta, izinkan **Install dari sumber tidak dikenal** untuk aplikasi yang kamu pakai membuka file (Files/Chrome).
 
 ---
@@ -336,7 +338,16 @@ npm run test:e2e          # setelah `cargo build` di src-tauri: jalankan EXE ter
 npm run test:protocol     # (app harus berjalan) tes discovery, PIN, upload, play/stop, OBS
 npm run mock:obs          # jalankan OBS tiruan di ws://127.0.0.1:4475 (password test123)
 npm run build             # salin adb dari Android SDK, build EXE + installer NSIS
+npm run release -- --notes notes.md --title "vX.Y.Z — ..." --publish
+                          # build + tanda tangani update + latest.json → dist/vX.Y.Z, lalu rilis GitHub
+                          # (tambah --draft untuk draft; --skip-build memakai hasil build terakhir)
+npm run test:update       # tes update OTA lokal; jalankan dulu:
+                          # node scripts/release.js --skip-build --base-url http://127.0.0.1:8123
 ```
+**Update OTA:** `tauri-plugin-updater` membaca `latest.json` di rilis GitHub terbaru (target `windows-x86_64-portable`
+dan `windows-x86_64-nsis`). Artefak ditandatangani dengan kunci di `desktop/keystore/updater.key` + `updater.password`
+(tidak masuk git, **wajib di-backup**: tanpa kunci ini, versi yang sudah terpasang tidak bisa menerima update lagi).
+Public key ada di `tauri.conf.json`, dan tanda tangan terikat ke nomor versi (`requireSignedVersion`).
 Hasil build: `src-tauri/target/release/SoundboardStreaming.exe` (portable, satu file: contoh sound dan adb sudah di dalamnya)
 dan `src-tauri/target/release/bundle/nsis/*-setup.exe` (installer). Dev aid: `SBS_USERDATA=<folder>` menjalankan
 instance terpisah, `SBS_EVAL=<js>` (build debug) menjalankan skrip di jendela setelah dimuat.

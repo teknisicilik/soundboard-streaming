@@ -10,6 +10,7 @@ mod hotkeys;
 mod obs;
 mod server;
 mod store;
+mod update;
 mod util;
 mod winsys;
 
@@ -27,6 +28,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 type Ctx<'a> = State<'a, Arc<Core>>;
+type Upd<'a> = State<'a, Arc<update::Updates>>;
 
 fn appdata_dir() -> PathBuf {
     let base = std::env::var("APPDATA").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
@@ -64,7 +66,7 @@ fn quit(app: &AppHandle) {
 // ---- commands (window.sb in src/renderer/tauri-bridge.js) ----------------------------
 
 #[tauri::command]
-async fn app_init(core: Ctx<'_>) -> Result<Value, String> {
+async fn app_init(core: Ctx<'_>, upd: Upd<'_>) -> Result<Value, String> {
     let lib = serde_json::to_value(&core.store.lock().unwrap().data).unwrap();
     Ok(json!({
         "library": lib,
@@ -72,6 +74,7 @@ async fn app_init(core: Ctx<'_>) -> Result<Value, String> {
         "obs": core.obs.snapshot(),
         "discord": core.discord.snapshot(),
         "sys": core.sys_snapshot(),
+        "update": upd.status(),
         "version": core.app.package_info().version.to_string(),
         "dataDir": core.data_dir.display().to_string(),
     }))
@@ -290,6 +293,21 @@ async fn discord_channels(core: Ctx<'_>) -> Result<Vec<Value>, String> {
 }
 
 #[tauri::command]
+async fn update_status(upd: Upd<'_>) -> Result<Value, String> {
+    Ok(upd.status())
+}
+
+#[tauri::command]
+async fn update_check(upd: Upd<'_>) -> Result<Value, String> {
+    Ok(upd.check(true).await)
+}
+
+#[tauri::command]
+async fn update_install(upd: Upd<'_>) -> Result<(), String> {
+    upd.install().await
+}
+
+#[tauri::command]
 async fn win_start_apps() -> Result<Vec<Value>, String> {
     let list = tauri::async_runtime::spawn_blocking(winsys::start_menu_apps).await.map_err(|e| e.to_string())?;
     Ok(list.into_iter().map(|(name, path)| json!({ "name": name, "path": path })).collect())
@@ -379,6 +397,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let (adb_path, is_bundled) = adb::find_adb(bundled);
     let core = Core::new(handle.clone(), dir, store, adb::Adb::new(adb_path, is_bundled));
     app.manage(core.clone());
+    let updates = update::Updates::new(handle.clone());
+    app.manage(updates.clone());
+    std::thread::spawn(update::cleanup_after_update);
+    let c = core.clone();
+    updates.schedule(move || c.store.lock().unwrap().settings().check_updates);
 
     // Window. Sounds are triggered remotely while the window may be hidden in the
     // tray: no autoplay gesture, no background throttling of the audio engine.
@@ -475,6 +498,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn main() {
+    // Started by a portable self-update: let the old process exit first (ports, single instance).
+    if let Some(pid) = std::env::args().find_map(|a| a.strip_prefix("--wait-pid=").and_then(|p| p.parse().ok())) {
+        winsys::wait_process_exit(pid, 15_000);
+    }
     let mut builder = tauri::Builder::default();
     // A separate data folder (SBS_USERDATA, used by the tests) is a separate instance.
     if std::env::var_os("SBS_USERDATA").is_none() {
@@ -484,6 +511,7 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
             app_init,
@@ -513,6 +541,9 @@ fn main() {
             win_audio_apps,
             win_start_apps,
             pick_path,
+            update_status,
+            update_check,
+            update_install,
         ])
         .build(tauri::generate_context!())
         .expect("gagal memulai Soundboard Streaming");
