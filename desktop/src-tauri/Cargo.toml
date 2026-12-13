@@ -1,6 +1,6 @@
 [package]
 name = "soundboard-streaming"
-version = "2.0.0"
+version = "2.0.1"
 description = "Soundboard untuk streaming di Windows, dikendalikan dari Android lewat WiFi atau USB."
 authors = ["Teknisi Cilik"]
 license = "MIT"
