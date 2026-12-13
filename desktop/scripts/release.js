@@ -79,5 +79,5 @@ if (flag('--publish')) {
   if (flag('--draft')) a.push('--draft');
   else a.push('--latest');
   a.push(...[files.portable, files.setup, 'latest.json', 'SHA256SUMS.txt'].map((f) => path.join(out, f)));
-  run('gh', a);
+  run('gh', a, { shell: false }); // no shell: the title has spaces
 }
