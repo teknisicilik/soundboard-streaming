@@ -102,7 +102,7 @@ Buka halaman [**Releases**](../../releases/latest), lalu download:
 
 **Jalankan di PC:** taruh `portable.exe` di folder sendiri (misalnya `D:\Soundboard\`), lalu jalankan. Folder `SoundboardData` akan dibuat di sebelahnya. Untuk update, cukup ganti file exe-nya, data tetap aman. Karena aplikasinya belum ditandatangani sertifikat, Windows SmartScreen mungkin menampilkan peringatan. Klik **More info → Run anyway**.
 
-**Update:** mulai v2.0.2 aplikasi mengecek update sendiri (saat dibuka dan tiap 6 jam). Kalau ada versi baru, muncul bar **🔄 Versi baru tersedia** di bawah menu atas. Klik **Update sekarang**: file diunduh dari GitHub, tanda tangannya dicek, lalu aplikasi restart di versi baru. Versi portable mengganti file exe-nya sendiri, dan versi installer menjalankan installer secara otomatis. Sound dan pengaturan tidak berubah. Cek manual atau matikan cek otomatis ada di ⚙️ Pengaturan → 🔄 Update aplikasi. Dari v2.0.1 ke bawah, update satu kali secara manual (ganti exe-nya).
+**Update:** mulai v2.0.3 aplikasi mengecek update sendiri (saat dibuka dan tiap 6 jam). Kalau ada versi baru, muncul bar **🔄 Versi baru tersedia** di bawah menu atas. Klik **Update sekarang**: file diunduh dari GitHub, tanda tangannya dicek, lalu aplikasi restart di versi baru. Versi portable mengganti file exe-nya sendiri, dan versi installer menjalankan installer secara otomatis. Sound dan pengaturan tidak berubah. Cek manual atau matikan cek otomatis ada di ⚙️ Pengaturan → 🔄 Update aplikasi. Dari v2.0.1 ke bawah (v2.0.2 tidak pernah dirilis), update satu kali secara manual (ganti exe-nya).
 
 **Install di Android:** salin file `.apk` ke HP lalu buka. Kalau diminta, izinkan **Install dari sumber tidak dikenal** untuk aplikasi yang kamu pakai membuka file (Files/Chrome).
 

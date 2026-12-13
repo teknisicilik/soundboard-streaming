@@ -82,9 +82,14 @@ Status: `[x]` selesai · `[ ]` belum
 - [ ] Uji manual di PC streaming sungguhan (OBS asli, HP Android via WiFi & USB, VB-Cable)
 - [x] Rilis v2.0.0 (portable EXE + installer) — https://github.com/teknisicilik/soundboard-streaming/releases/tag/v2.0.0
 
-## 8. v2.0.2 — Update OTA di dalam aplikasi
+## 8. v2.0.3 — Update OTA di dalam aplikasi
 - [x] tauri-plugin-updater + kunci tanda tangan (desktop/keystore, tidak di git); latest.json di GitHub Releases
 - [x] Portable: unduh exe bertanda tangan, ganti exe sendiri, restart (`--wait-pid`); installer: NSIS mode passive
 - [x] Bar "Versi baru tersedia" + progres unduh, Pengaturan → Update (cek manual, cek otomatis tiap 6 jam)
 - [x] `npm run release` (build + tanda tangan + latest.json + rilis gh) dan `npm run test:update` (OTA lokal end-to-end)
-- [ ] Publikasikan rilis v2.0.2 (draft sudah dibuat)
+- [x] Rilis v2.0.3 (OTA + redesign; draft v2.0.2 tidak dipublikasikan) — https://github.com/teknisicilik/soundboard-streaming/releases/tag/v2.0.3
+
+## 9. Redesign UI ala Stream Deck (v2.0.3)
+- [x] Deck sebagai perangkat (grid di tengah + bezel, key menyesuaikan jendela, slot kosong)
+- [x] Pemilih aksi untuk slot kosong; warna flat; topbar ringkas; tab halaman/bank
+- [x] Pengaturan dengan navigasi samping; web remote memakai gaya yang sama
