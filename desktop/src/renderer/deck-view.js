@@ -349,7 +349,7 @@ function renderActions(btn) {
   const o = obsUi.snap || {};
   const actions = btn.actions.map((a) => ({ ...a }));
   const save = () => updBtn({ actions });
-  if (!actions.length) box.append(el('div', { class: 'dk-empty-hint' }, 'Belum ada aksi. Pilih jenis aksi di bawah lalu klik "Tambah aksi".'));
+  if (!actions.length) box.append(el('div', { class: 'dk-empty-hint' }, 'Belum ada aksi. Pilih aksi dari daftar "＋ Tambah aksi…" di bawah.'));
 
   actions.forEach((a, i) => {
     const t = SBDeck.TYPES[a.type] || { label: a.type, icon: '?' };
@@ -431,11 +431,20 @@ function renderActions(btn) {
 
 function setupDeckEditor() {
   const typeSel = $('#dkNewType');
-  for (const k of SBDeck.ORDER) typeSel.append(el('option', { value: k }, `${SBDeck.TYPES[k].icon} ${SBDeck.TYPES[k].label}`));
-  $('#dkAddAction').addEventListener('click', () => {
+  typeSel.append(el('option', { value: '' }, '＋ Tambah aksi…'));
+  const groups = [['Sound & deck', (t) => !t.obs && !t.sys && !t.discord], ['OBS', (t) => t.obs], ['Windows', (t) => t.sys], ['Discord', (t) => t.discord]];
+  for (const [name, test] of groups) {
+    const g = el('optgroup', { label: name });
+    for (const k of SBDeck.ORDER) if (test(SBDeck.TYPES[k])) g.append(el('option', { value: k }, `${SBDeck.TYPES[k].icon} ${SBDeck.TYPES[k].label}`));
+    typeSel.append(g);
+  }
+  // Choosing an action adds it right away (a separate "add" button was easy to miss).
+  typeSel.addEventListener('change', () => {
     const f = findButton(deckUi.editingId);
-    if (!f) return;
-    const a = { type: typeSel.value };
+    const type = typeSel.value;
+    typeSel.value = '';
+    if (!f || !type) return;
+    const a = { type };
     if (a.type === 'delay') a.ms = 300;
     const o = obsUi.snap || {};
     if (a.type === 'scene' && o.scenes && o.scenes.length) a.name = o.scenes[0];
