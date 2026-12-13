@@ -9,43 +9,29 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
+    <div class="brand" title="Soundboard Streaming">
       <img src="../web/icon.png" alt="" />
-      <div>
-        <strong>Soundboard Streaming</strong>
-        <span id="version" class="muted"></span>
-      </div>
     </div>
-
-    <div class="views" id="views">
-      <button data-v="deck">🎛️ Deck</button>
-      <button data-v="sound">🎵 Soundboard</button>
-    </div>
-
+    <nav class="views" id="views">
+      <button data-v="deck">Deck</button>
+      <button data-v="sound">Sound</button>
+    </nav>
+    <div class="spacer"></div>
     <div class="chips">
-      <button class="chip" id="chipRemote" title="Hubungkan HP">
-        <span class="dot"></span><span class="label">Menunggu HP</span>
-      </button>
-      <button class="chip" id="chipUsb" title="Status USB">
-        <span class="dot"></span><span class="label">USB</span>
-      </button>
-      <button class="chip" id="chipObs" title="Status OBS">
-        <span class="dot"></span><span class="label">OBS</span>
-      </button>
-      <button class="chip hidden" id="chipDiscord" title="Status Discord">
-        <span class="dot"></span><span class="label">Discord</span>
-      </button>
+      <button class="chip" id="chipRemote"><span class="dot"></span><span class="label">HP</span></button>
+      <button class="chip hidden" id="chipUsb"><span class="dot"></span><span class="label">USB</span></button>
+      <button class="chip" id="chipObs"><span class="dot"></span><span class="label">OBS</span></button>
+      <button class="chip hidden" id="chipDiscord"><span class="dot"></span><span class="label">Discord</span></button>
     </div>
-
-    <div class="master">
-      <span class="muted">Master</span>
+    <div class="master" title="Volume master">
+      <svg viewBox="0 0 24 24" class="ico"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" /></svg>
       <input type="range" id="master" min="0" max="1.5" step="0.01" />
       <span id="masterVal" class="mono">100%</span>
     </div>
-
-    <button class="btn" id="toggleObs" title="Panel kontrol OBS">🎬 OBS</button>
-    <button class="btn danger big" id="stopAll" title="Stop semua sound (Ctrl+Alt+End)">■ STOP ALL</button>
-    <button class="btn icon" id="openSettings" title="Pengaturan">⚙</button>
+    <button class="btn stop" id="stopAll" title="Stop semua sound"><span class="sq"></span>STOP</button>
+    <button class="btn icon" id="openSettings" title="Pengaturan">
+      <svg viewBox="0 0 24 24" class="ico"><circle cx="12" cy="12" r="3.2" fill="none" /><path fill="none" d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" /></svg>
+    </button>
   </header>
 
   <div id="updBar" class="upd-bar hidden">
@@ -53,80 +39,48 @@
     <div class="upd-progress hidden" id="updProgress"><div></div></div>
     <button class="btn small" id="updNotes" type="button">Apa yang baru?</button>
     <button class="btn small primary" id="updGo" type="button">Update sekarang</button>
-    <button class="btn small" id="updLater" type="button" title="Sembunyikan sampai aplikasi dibuka lagi">Nanti</button>
+    <button class="btn small ghost" id="updLater" type="button" title="Sembunyikan sampai aplikasi dibuka lagi">Nanti</button>
   </div>
 
   <div class="layout">
-    <aside class="sidebar">
-      <div id="soundSide" class="side-part">
-        <div class="side-title">
-          <span>Bank</span>
-          <button class="btn small" id="addBank" title="Tambah bank">＋</button>
-        </div>
-        <ul id="banks" class="banks"></ul>
-      </div>
-      <div id="deckSide" class="side-part hidden">
-        <div class="side-title">
-          <span>Halaman deck</span>
-          <button class="btn small" id="addPage" title="Tambah halaman">＋</button>
-        </div>
-        <ul id="pages" class="banks"></ul>
-      </div>
-
-      <div class="connect-card" id="connectCard">
-        <div class="cc-title">Hubungkan HP</div>
-        <img id="qrSmall" alt="QR" />
-        <div class="cc-row"><span class="muted">Alamat</span><span id="ccAddr" class="mono"></span></div>
-        <div class="cc-row"><span class="muted">PIN</span><span id="ccPin" class="mono pin"></span></div>
-        <div class="muted tiny">Scan dengan app Soundboard Remote, atau kamera HP untuk membuka web remote. Colok USB = langsung terhubung.</div>
-      </div>
-    </aside>
-
     <main class="content" id="content">
-      <div id="deckMain" class="deck-main hidden">
-        <div class="toolbar">
-          <h1 id="pageTitle">Deck</h1>
+      <section id="deckMain" class="deck-main hidden">
+        <div class="tabbar">
+          <ul id="pages" class="tabs"></ul>
+          <button class="tab-add" id="addPage" title="Tambah halaman">+</button>
           <div class="spacer"></div>
-          <label class="muted tiny size-ctl">Kolom
-            <select id="deckCols"></select>
-          </label>
-          <label class="muted tiny size-ctl">Ukuran
-            <input type="range" id="deckSize" min="90" max="260" step="10" />
-          </label>
-          <button class="btn" id="deckFill">⚡ Isi otomatis</button>
-          <button class="btn primary" id="deckAdd">＋ Tombol</button>
+          <label class="mini" title="Jumlah kolom tombol di halaman ini">Kolom <select id="deckCols"></select></label>
+          <button class="btn ghost small" id="deckFill" title="Buat tombol otomatis dari OBS dan sound">Isi otomatis</button>
         </div>
-        <div class="deck-scroll">
-          <div id="deckGrid" class="dk-grid"></div>
-          <div class="muted tiny deck-tip">Klik = jalankan · klik kanan / ⋯ = edit · seret = ubah urutan (atau ke halaman lain di kiri) · tombol yang sama muncul di tab Deck web remote di HP</div>
+        <div class="deck-stage" id="deckStage">
+          <div class="deck-device"><div id="deckGrid" class="dk-grid"></div></div>
         </div>
-      </div>
+      </section>
 
-      <div id="soundMain" class="sound-main">
-      <div class="toolbar">
-        <h1 id="bankTitle">Bank</h1>
-        <input type="search" id="search" placeholder="Cari sound…" />
-        <div class="spacer"></div>
-        <label class="muted tiny size-ctl">Ukuran
-          <input type="range" id="padSize" min="110" max="240" step="10" />
-        </label>
-        <button class="btn" id="importBtn">⤓ Import</button>
-      </div>
-
-      <div id="grid" class="grid"></div>
-
-      <div id="empty" class="empty hidden">
-        <div class="empty-icon">🎚️</div>
-        <h2>Belum ada sound di bank ini</h2>
-        <p class="muted">Seret file audio (mp3, wav, ogg, flac, m4a) atau folder ke jendela ini,<br />atau klik tombol di bawah.</p>
-        <div class="row">
-          <button class="btn primary" id="emptyImport">⤓ Import sound</button>
-          <button class="btn" id="emptySamples">🎁 Muat contoh sound</button>
+      <section id="soundMain" class="sound-main">
+        <div class="tabbar">
+          <ul id="banks" class="tabs"></ul>
+          <button class="tab-add" id="addBank" title="Tambah bank">+</button>
+          <div class="spacer"></div>
+          <input type="search" id="search" placeholder="Cari sound" />
+          <input type="range" id="padSize" min="110" max="240" step="10" title="Ukuran pad" />
+          <button class="btn small" id="importBtn">Import</button>
         </div>
-      </div>
 
-      <div id="dropOverlay" class="drop-overlay hidden"><div>Lepas untuk import ke bank ini</div></div>
-      </div>
+        <div id="grid" class="grid"></div>
+
+        <div id="empty" class="empty hidden">
+          <div class="empty-icon">🎚️</div>
+          <h2>Bank ini masih kosong</h2>
+          <p class="muted">Seret file audio atau folder ke sini, atau</p>
+          <div class="row">
+            <button class="btn primary" id="emptyImport">Import sound</button>
+            <button class="btn" id="emptySamples">Muat contoh sound</button>
+          </div>
+        </div>
+
+        <div id="dropOverlay" class="drop-overlay hidden"><div>Lepas untuk import ke bank ini</div></div>
+      </section>
     </main>
 
     <aside class="obs-panel hidden" id="obsPanel"></aside>
@@ -234,6 +188,22 @@
     </div>
   </div>
 
+  <!-- Action picker (empty key) -->
+  <div class="modal hidden" id="pickModal">
+    <div class="dialog pick-dialog">
+      <div class="dialog-head">
+        <h2>Tombol baru</h2>
+        <button class="btn icon" data-close>✕</button>
+      </div>
+      <div class="dialog-body" id="pickBody"></div>
+      <div class="dialog-foot">
+        <span class="muted tiny" style="align-self:center">Pilih yang dilakukan tombol ini. Aksi lain bisa ditambahkan setelahnya.</span>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="pickEmpty" type="button">Tombol kosong</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Deck auto fill -->
   <div class="modal hidden" id="fillModal">
     <div class="dialog narrow">
@@ -279,9 +249,11 @@
         <h2>Pengaturan</h2>
         <button class="btn icon" data-close>✕</button>
       </div>
+      <div class="settings-wrap">
+      <nav class="settings-nav" id="stNav"></nav>
       <div class="dialog-body form settings">
-        <section>
-          <h3>🎧 Output audio</h3>
+        <section data-sec="audio" data-label="Audio">
+          <h3>Output audio</h3>
           <p class="muted tiny">Monitor = yang kamu dengar. Stream = device yang ditangkap OBS/Discord (mis. <b>CABLE Input (VB-Audio)</b>). Sound diputar ke keduanya sekaligus.</p>
           <div class="out-row">
             <label class="check"><input type="checkbox" id="stMonEnabled" /> Monitor</label>
@@ -299,8 +271,8 @@
           <label class="check"><input type="checkbox" id="stNormalize" /> Samakan kerasnya semua sound (normalisasi otomatis)</label>
         </section>
 
-        <section>
-          <h3>🎙️ Mic passthrough</h3>
+        <section data-sec="mic" data-label="Mic">
+          <h3>Mic passthrough</h3>
           <p class="muted tiny">Gabungkan mic ke output Stream, jadi Discord/game mendengar suara kamu + soundboard dari satu device (set mic Discord ke <b>CABLE Output</b>).</p>
           <div class="out-row">
             <label class="check"><input type="checkbox" id="stMicEnabled" /> Aktif</label>
@@ -311,8 +283,8 @@
           <div class="warn tiny" id="stMicWarn"></div>
         </section>
 
-        <section>
-          <h3>📱 Remote</h3>
+        <section data-sec="remote" data-label="HP & remote">
+          <h3>HP & remote</h3>
           <div class="row2">
             <label>PIN
               <div class="hotkey-row"><input id="stPin" readonly class="mono" /><button class="btn small" id="stPinRegen" type="button">Buat baru</button></div>
@@ -325,8 +297,8 @@
           <div id="stAdb" class="adb-list"></div>
         </section>
 
-        <section>
-          <h3>🎬 OBS</h3>
+        <section data-sec="obs" data-label="OBS">
+          <h3>OBS</h3>
           <p class="muted tiny">OBS → Tools → WebSocket Server Settings → centang <b>Enable WebSocket server</b>, klik <b>Show Connect Info</b> untuk melihat password. Setelah terhubung, kamu bisa ganti scene, mulai/stop stream & rekam, mute audio, dan sembunyikan source dari panel 🎬 OBS atau dari HP (tab OBS). Pad juga bisa mengganti scene, dan judul sound bisa tampil di source Text.</p>
           <label class="check"><input type="checkbox" id="stObsEnabled" /> Hubungkan ke OBS</label>
           <div class="row2">
@@ -337,8 +309,8 @@
           <div class="tiny" id="stObsStatus"></div>
         </section>
 
-        <section>
-          <h3>💬 Discord</h3>
+        <section data-sec="discord" data-label="Discord">
+          <h3>Discord</h3>
           <p class="muted tiny">Tombol deck bisa mute/deafen, atur volume dan masuk/keluar voice channel di aplikasi Discord PC ini. Discord hanya mengizinkan ini untuk aplikasi milikmu sendiri:
             buka <a href="#" data-url="https://discord.com/developers/applications">Discord Developer Portal</a> → <b>New Application</b> → menu <b>OAuth2</b> → salin <b>Client ID</b> dan <b>Client Secret</b>, lalu di <b>Redirects</b> tambahkan <code>http://localhost</code> dan simpan. Setelah itu klik <b>Izinkan</b> di bawah dan setujui di jendela Discord.</p>
           <label class="check"><input type="checkbox" id="stDcEnabled" /> Hubungkan ke Discord</label>
@@ -356,19 +328,19 @@
           <p class="muted tiny">Webhook: di server kamu → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL. Dipakai aksi deck "Discord: kirim pesan".</p>
         </section>
 
-        <section>
-          <h3>🔄 Update aplikasi</h3>
+        <section data-sec="update" data-label="Update">
+          <h3>Update aplikasi</h3>
           <label class="check"><input type="checkbox" id="stUpdAuto" /> Cek update otomatis (saat dibuka dan tiap 6 jam)</label>
           <div class="row">
             <button class="btn" id="stUpdCheck" type="button">Cek update sekarang</button>
             <button class="btn primary hidden" id="stUpdGo" type="button">Update sekarang</button>
             <span class="tiny muted" id="stUpdStatus" style="align-self:center"></span>
           </div>
-          <p class="muted tiny">Update diunduh dari GitHub Releases dan dicek tanda tangannya sebelum dipasang. Sound dan pengaturan tidak berubah. Aplikasi akan restart otomatis.</p>
+          <p class="muted tiny">Versi terpasang: <span id="version" class="mono"></span>. Update diunduh dari GitHub Releases dan dicek tanda tangannya sebelum dipasang. Sound dan pengaturan tidak berubah. Aplikasi akan restart otomatis.</p>
         </section>
 
-        <section>
-          <h3>⌨️ Umum</h3>
+        <section data-sec="general" data-label="Umum">
+          <h3>Umum</h3>
           <label>Hotkey STOP ALL
             <div class="hotkey-row"><input id="stStopHotkey" readonly /><button class="btn small" id="stStopHotkeyClear" type="button">Hapus</button></div>
           </label>
@@ -379,6 +351,7 @@
             <button class="btn" id="stDataDir" type="button">📂 Buka folder data</button>
           </div>
         </section>
+      </div>
       </div>
     </div>
   </div>

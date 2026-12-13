@@ -46,9 +46,7 @@ function setView(v) {
   deckUi.view = v;
   localStorage.setItem('view', v);
   for (const b of document.querySelectorAll('#views button')) b.classList.toggle('on', b.dataset.v === v);
-  $('#soundSide').classList.toggle('hidden', v !== 'sound');
   $('#soundMain').classList.toggle('hidden', v !== 'sound');
-  $('#deckSide').classList.toggle('hidden', v !== 'deck');
   $('#deckMain').classList.toggle('hidden', v !== 'deck');
   if (v === 'deck') renderDeck();
 }
@@ -67,10 +65,9 @@ function renderPages() {
   const cur = deckPage();
   for (const p of deckData().pages) {
     const li = el('li', { class: cur && p.id === cur.id ? 'active' : '', 'data-id': p.id },
-      el('span', { class: 'bdot', style: 'background:#6366f1' }),
       el('span', { class: 'bname' }, p.name),
-      el('span', { class: 'bcount' }, p.buttons.length),
-      el('button', { class: 'btn small bedit', title: 'Ubah nama / hapus', onclick: (e) => { e.stopPropagation(); pageMenu(p); } }, '✎'));
+      el('button', { class: 'bedit', title: 'Ubah nama / hapus halaman', onclick: (e) => { e.stopPropagation(); pageMenu(p); } }, '✎'));
+    li.title = `${p.buttons.length} tombol · klik dua kali untuk ganti nama`;
     li.addEventListener('click', () => selectPage(p.id));
     li.addEventListener('dblclick', () => pageMenu(p));
     li.addEventListener('dragover', (e) => {
@@ -108,7 +105,6 @@ function renderDeck() {
   renderPages();
   const page = deckPage();
   if (!page) return;
-  $('#pageTitle').textContent = page.name;
   const colsSel = $('#deckCols');
   if (!colsSel.options.length) for (let n = 2; n <= 10; n++) colsSel.append(el('option', { value: n }, n));
   colsSel.value = page.cols;
@@ -117,7 +113,52 @@ function renderDeck() {
   grid.innerHTML = '';
   const ctx = deckCtx();
   for (const b of page.buttons) grid.append(deckButtonEl(b, ctx));
-  grid.append(el('button', { class: 'dk-add', title: 'Tambah tombol', onclick: () => addButton() }, '＋'));
+  // Fill the rest of the device with empty keys, always leaving at least one
+  // free key to add a new button.
+  const rows = Math.max(3, Math.ceil((page.buttons.length + 1) / page.cols));
+  for (let i = page.buttons.length; i < rows * page.cols; i++) grid.append(slotEl(page));
+  deckUi.rows = rows;
+  fitDeck();
+}
+
+function slotEl(page) {
+  const s = el('div', { class: 'dk-slot', title: 'Tambah tombol' });
+  s.addEventListener('click', () => openPicker());
+  s.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer.types.includes('text/sb-deck')) return;
+    e.preventDefault();
+    s.classList.add('drop-before');
+  });
+  s.addEventListener('dragleave', () => s.classList.remove('drop-before'));
+  s.addEventListener('drop', (e) => {
+    s.classList.remove('drop-before');
+    const id = e.dataTransfer.getData('text/sb-deck');
+    if (!id) return;
+    e.preventDefault();
+    sb.mutate('moveButton', id, null, page.id);
+  });
+  return s;
+}
+
+/** Size the keys so the whole device fits the window, like the hardware. */
+function fitDeck() {
+  const stage = $('#deckStage');
+  const page = deckPage();
+  if (!stage || !page || !stage.clientWidth) return;
+  const cols = page.cols;
+  const rows = deckUi.rows || 3;
+  const gap = 10;
+  const availW = stage.clientWidth - 44;
+  const availH = stage.clientHeight - 44;
+  // bezel = 15% of a key on each side → total = n·k + 0.3·k + (n−1)·gap
+  const k = Math.floor(Math.min(
+    (availW - (cols - 1) * gap) / (cols + 0.3),
+    (availH - (rows - 1) * gap) / (rows + 0.3),
+  ));
+  const key = Math.max(64, Math.min(170, k));
+  const dev = stage.querySelector('.deck-device');
+  dev.style.setProperty('--key', key + 'px');
+  dev.style.setProperty('--bezel', Math.round(key * .15) + 'px');
 }
 
 function deckButtonEl(b, ctx) {
@@ -462,11 +503,72 @@ function renderActions(btn) {
   });
 }
 
+const ACTION_GROUPS = [
+  ['Sound & deck', (t) => !t.obs && !t.sys && !t.discord],
+  ['OBS', (t) => t.obs],
+  ['Windows', (t) => t.sys],
+  ['Discord', (t) => t.discord],
+];
+const GROUP_COLOR = { OBS: '#2f5fd0', Windows: '#3a4250', Discord: '#5865f2' };
+
+/** A new action with sensible defaults filled in. */
+function defaultAction(type) {
+  const a = { type };
+  const o = obsUi.snap || {};
+  if (type === 'delay') a.ms = 300;
+  if (type === 'sound') {
+    const s = state.lib.sounds.find((x) => x.bankId === state.bankId) || state.lib.sounds[0];
+    if (s) a.id = s.id;
+  }
+  if (type === 'scene' && o.scenes && o.scenes.length) a.name = o.scenes[0];
+  if (type === 'mute' && o.inputs && o.inputs.length) a.input = o.inputs[0].name;
+  if (type === 'page') {
+    const other = deckData().pages.find((p) => p.id !== deckPage().id);
+    if (other) a.page = other.id;
+  }
+  if (type === 'sysVolume' || type === 'appVolume') Object.assign(a, { op: 'up', value: 10 });
+  if (type === 'discordVolume') Object.assign(a, { target: 'output', op: 'set', value: 100 });
+  if (type === 'discordMsg') a.text = 'Aku sedang LIVE sekarang!';
+  if (['studio', 'stream', 'record', 'replay', 'vcam', 'mute', 'source', 'sysMute', 'micMute', 'appMute', 'discordMute', 'discordDeafen'].includes(type)) a.mode = 'toggle';
+  return a;
+}
+
+// ---------------------------------------------------------------------------
+// Action picker: what an empty key turns into (like dragging an action onto a key).
+function openPicker() {
+  const body = $('#pickBody');
+  body.innerHTML = '';
+  for (const [name, test] of ACTION_GROUPS) {
+    const tiles = el('div', { class: 'pick-grid' });
+    for (const k of SBDeck.ORDER) {
+      const t = SBDeck.TYPES[k];
+      if (!test(t)) continue;
+      tiles.append(el('button', { class: 'pick', type: 'button', onclick: () => pickAction(k, name) },
+        el('span', { class: 'pi' }, t.icon), el('span', { class: 'pl' }, ((s) => s[0].toUpperCase() + s.slice(1))(t.label.replace(/^Discord: /, '')))));
+    }
+    body.append(el('div', { class: 'pick-h' }, name), tiles);
+  }
+  openModal('#pickModal');
+}
+
+async function pickAction(type, group) {
+  closeModal($('#pickModal'));
+  const a = defaultAction(type);
+  const preset = { actions: [a] };
+  if (GROUP_COLOR[group]) preset.color = GROUP_COLOR[group];
+  if (type === 'stopAll') preset.color = '#d92626';
+  if (type === 'sound') {
+    const s = state.lib.sounds.find((x) => x.id === a.id);
+    if (s) preset.color = s.color;
+  }
+  const b = await sb.mutate('addButton', deckPage().id, preset);
+  openDeckEditor(b.id);
+}
+
 function setupDeckEditor() {
   const typeSel = $('#dkNewType');
   typeSel.append(el('option', { value: '' }, '＋ Tambah aksi…'));
-  const groups = [['Sound & deck', (t) => !t.obs && !t.sys && !t.discord], ['OBS', (t) => t.obs], ['Windows', (t) => t.sys], ['Discord', (t) => t.discord]];
-  for (const [name, test] of groups) {
+  for (const [name, test] of ACTION_GROUPS) {
     const g = el('optgroup', { label: name });
     for (const k of SBDeck.ORDER) if (test(SBDeck.TYPES[k])) g.append(el('option', { value: k }, `${SBDeck.TYPES[k].icon} ${SBDeck.TYPES[k].label}`));
     typeSel.append(g);
@@ -477,14 +579,7 @@ function setupDeckEditor() {
     const type = typeSel.value;
     typeSel.value = '';
     if (!f || !type) return;
-    const a = { type };
-    if (a.type === 'delay') a.ms = 300;
-    const o = obsUi.snap || {};
-    if (a.type === 'scene' && o.scenes && o.scenes.length) a.name = o.scenes[0];
-    if (a.type === 'mute' && o.inputs && o.inputs.length) a.input = o.inputs[0].name;
-    if (a.type === 'sysVolume' || a.type === 'appVolume') Object.assign(a, { op: 'up', value: 10 });
-    if (a.type === 'discordVolume') Object.assign(a, { target: 'output', op: 'set', value: 100 });
-    if (a.type === 'discordMsg') a.text = 'Aku sedang LIVE sekarang!';
+    const a = defaultAction(type);
     updBtn({ actions: [...f.btn.actions, a] }).then(() => fillDeckEditor(true));
   });
   $('#dkLabel').addEventListener('input', (e) => updBtnSlow({ label: e.target.value }));
@@ -566,17 +661,11 @@ function doFill() {
     const p = await sb.mutate('addPage');
     selectPage(p.id);
   });
-  $('#deckAdd').addEventListener('click', () => addButton());
   $('#deckFill').addEventListener('click', openFill);
   $('#fillGo').addEventListener('click', doFill);
+  $('#pickEmpty').addEventListener('click', () => { closeModal($('#pickModal')); addButton(); });
   $('#deckCols').addEventListener('change', (e) => sb.mutate('updatePage', deckPage().id, { cols: +e.target.value }));
-  const size = +localStorage.getItem('deckSize') || 150;
-  document.documentElement.style.setProperty('--deck', size + 'px');
-  $('#deckSize').value = size;
-  $('#deckSize').addEventListener('input', (e) => {
-    document.documentElement.style.setProperty('--deck', e.target.value + 'px');
-    localStorage.setItem('deckSize', e.target.value);
-  });
+  new ResizeObserver(() => fitDeck()).observe($('#deckStage'));
   setupDeckEditor();
   // This listener is registered before obs-panel.js's (that one waits for init),
   // so take the snapshot from the event instead of reading a stale obsUi.snap.

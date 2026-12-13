@@ -146,7 +146,7 @@ function obsSources(o) {
 function renderObsPanel() {
   const panel = $('#obsPanel');
   panel.classList.toggle('hidden', !obsUi.open);
-  $('#toggleObs').classList.toggle('on', obsUi.open);
+  $('#chipObs').classList.toggle('on', obsUi.open);
   const o = obsUi.snap;
   if (!obsUi.open || !o) return;
 
@@ -174,7 +174,7 @@ function renderObsPanel() {
   const head = el('div', { class: 'obs-head' },
     el('span', { class: 't' }, '🎬 Kontrol OBS'),
     o.state === 'connected' ? el('button', { class: 'btn small', title: 'Muat ulang daftar scene/source', onclick: () => obsCmd({ a: 'refresh' }) }, '⟳') : null,
-    el('button', { class: 'btn small', onclick: () => openSettings() }, '⚙'));
+    el('button', { class: 'btn small', onclick: () => openSettings('obs') }, '⚙'));
   panel.append(head);
 
   if (o.state !== 'connected') {
@@ -185,7 +185,7 @@ function renderObsPanel() {
     panel.append(el('div', { class: 'obs-off' },
       el('div', {}, msg),
       el('div', { class: 'tiny' }, 'Di OBS: Tools → WebSocket Server Settings → centang "Enable WebSocket server". Lalu isi password-nya di Pengaturan → OBS.'),
-      el('button', { class: 'btn primary', onclick: () => openSettings() }, 'Buka pengaturan OBS')));
+      el('button', { class: 'btn primary', onclick: () => openSettings('obs') }, 'Buka pengaturan OBS')));
     return;
   }
 
@@ -224,7 +224,9 @@ function obsStatsText(o) {
     renderObsPanel();
   });
   sb.onLibrary(() => setTimeout(renderObsPanel, 0)); // sound names in the scene-sound pickers
-  $('#toggleObs').addEventListener('click', () => {
+  // OBS chip: open the panel when OBS is connected, otherwise go to its settings.
+  $('#chipObs').addEventListener('click', () => {
+    if (!obsUi.open && (!obsUi.snap || obsUi.snap.state !== 'connected')) return openSettings('obs');
     obsUi.open = !obsUi.open;
     obsUi.shape = '';
     localStorage.setItem('obsPanel', obsUi.open ? '1' : '0');

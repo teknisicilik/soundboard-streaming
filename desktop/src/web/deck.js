@@ -203,26 +203,26 @@
           if (sys.micVolume == null) return { cls: 'dim', badge: 'tidak ada mic' };
           return sys.micMuted ? { cls: 'live', badge: 'MIC MUTE' } : { cls: 'green', badge: 'MIC ON' };
         case 'discordMute':
-          if (!dcOn) return { cls: 'nobs', badge: 'Discord off' };
+          if (!dcOn) return { cls: 'nobs', badge: '', off: 'Discord belum terhubung' };
           return dc.mute || dc.deaf ? { cls: 'live', badge: 'MUTE' } : { cls: 'green', badge: 'ON' };
         case 'discordDeafen':
-          if (!dcOn) return { cls: 'nobs', badge: 'Discord off' };
+          if (!dcOn) return { cls: 'nobs', badge: '', off: 'Discord belum terhubung' };
           return dc.deaf ? { cls: 'live', badge: 'DEAFEN' } : { cls: '', badge: '' };
         case 'discordVolume':
-          if (!dcOn) return { cls: 'nobs', badge: 'Discord off' };
+          if (!dcOn) return { cls: 'nobs', badge: '', off: 'Discord belum terhubung' };
           return { cls: '', badge: Math.round(a.target === 'output' ? dc.outputVolume : dc.inputVolume) + '%' };
         case 'discordVoice':
-          if (!dcOn) return { cls: 'nobs', badge: 'Discord off' };
+          if (!dcOn) return { cls: 'nobs', badge: '', off: 'Discord belum terhubung' };
           if (!a.channel) return dc.channel ? { cls: '', badge: '' } : { cls: 'dim', badge: '' };
           return dc.channel && dc.channel.id === a.channel ? { cls: 'green', badge: 'DI VOICE' } : { cls: '', badge: '' };
         case 'discordMsg':
-          if (dc.webhook === false) return { cls: 'nobs', badge: 'webhook?' };
+          if (dc.webhook === false) return { cls: 'nobs', badge: '', off: 'Webhook Discord belum diisi' };
           continue;
         default:
           continue;
       }
       // OBS action while OBS is offline
-      return { cls: 'nobs', badge: 'OBS off' };
+      return { cls: 'nobs', badge: '', off: 'OBS belum terhubung' };
     }
     return { cls: '', badge: '' };
   }
@@ -262,7 +262,7 @@
     const st = state(btn, ctx);
     node.style.setProperty('--c', btn.color || '#334155');
     node.className = 'dk-btn' + (st.cls ? ' ' + st.cls : '') + (node.classList.contains('down') ? ' down' : '');
-    node.title = (btn.actions || []).map((a) => describe(a, ctx)).join('\n') || 'Belum ada aksi';
+    node.title = ((btn.actions || []).map((a) => describe(a, ctx)).join('\n') || 'Belum ada aksi') + (st.off ? '\n\n⚠ ' + st.off : '');
     const badge = node.querySelector('.dk-badge');
     badge.textContent = st.badge;
     badge.hidden = !st.badge;

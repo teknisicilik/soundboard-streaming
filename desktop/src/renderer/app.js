@@ -141,9 +141,9 @@ function renderBanks() {
     const li = el('li', { class: b.id === bank.id && !state.search ? 'active' : '', 'data-id': b.id },
       el('span', { class: 'bdot', style: `background:${b.color}` }),
       el('span', { class: 'bname' }, b.name),
-      el('span', { class: 'bcount' }, count),
-      el('button', { class: 'btn small bedit', title: 'Ubah nama / hapus', onclick: (e) => { e.stopPropagation(); bankMenu(b, li); } }, '✎'),
+      el('button', { class: 'bedit', title: 'Ubah nama / hapus bank', onclick: (e) => { e.stopPropagation(); bankMenu(b, li); } }, '✎'),
     );
+    li.title = `${count} sound · klik dua kali untuk ganti nama`;
     li.addEventListener('click', () => selectBank(b.id));
     li.addEventListener('dblclick', () => renameBank(b, li));
     // drop pads onto banks to move them
@@ -164,7 +164,6 @@ function renderBanks() {
     });
     ul.append(li);
   }
-  $('#bankTitle').textContent = state.search ? `Hasil cari "${state.search}"` : bank.name;
 }
 
 function selectBank(id) {
@@ -240,7 +239,7 @@ function padEl(s) {
     style: `--c:${s.color}`,
   },
   el('div', { class: 'meta' },
-    el('span', { title: 'Mode: ' + s.mode }, MODE_ICON[s.mode] || ''),
+    el('span', { title: 'Mode: ' + s.mode }, s.mode === 'restart' ? '' : MODE_ICON[s.mode] || ''),
     s.hotkey ? el('span', { class: 'hk' }, s.hotkey) : null),
   s.emoji ? el('div', { class: 'emoji' }, s.emoji) : null,
   el('div', { class: 'name' + (s.volume === 0 ? ' vol0' : '') }, s.name),
@@ -494,10 +493,31 @@ function fillDeviceSelect(sel, devices, value, emptyLabel) {
   if (value && !devices.some((d) => d.id === value)) sel.append(el('option', { value, selected: true }, '(device tidak terhubung)'));
 }
 
-async function openSettings() {
+async function openSettings(section) {
   await loadDevices();
   fillSettings(true);
+  showSettingsSection(typeof section === 'string' ? section : state.stSection || 'audio');
   openModal('#settingsModal');
+}
+
+function showSettingsSection(id) {
+  state.stSection = id;
+  for (const s of document.querySelectorAll('#settingsModal section')) s.classList.toggle('on', s.dataset.sec === id);
+  for (const b of document.querySelectorAll('#stNav button')) b.classList.toggle('on', b.dataset.sec === id);
+  $('#settingsModal .dialog-body').scrollTop = 0;
+}
+
+function setupSettingsNav() {
+  const nav = $('#stNav');
+  for (const s of document.querySelectorAll('#settingsModal section')) {
+    nav.append(el('button', { type: 'button', 'data-sec': s.dataset.sec, onclick: () => showSettingsSection(s.dataset.sec) },
+      s.dataset.label, el('span', { class: 'dot' })));
+  }
+}
+
+function navDot(sec, cls) {
+  const d = document.querySelector(`#stNav button[data-sec="${sec}"] .dot`);
+  if (d) d.className = 'dot ' + (cls || '');
 }
 
 function fillSettings(force) {
@@ -663,36 +683,44 @@ async function renderStatus() {
     c.querySelector('.label').textContent = label;
   };
   const n = server.clients.length;
-  if (server.error) chip('#chipRemote', 'err', server.error);
-  else chip('#chipRemote', n ? 'ok' : '', n ? `${n} remote terhubung` : 'Menunggu HP');
+  const title = (id, t) => { $(id).title = t; };
+  if (server.error) {
+    chip('#chipRemote', 'err', 'HP');
+    title('#chipRemote', server.error);
+  } else {
+    chip('#chipRemote', n ? 'ok' : 'cta', n ? (n > 1 ? `${n} HP` : 'HP') : 'Hubungkan HP');
+    title('#chipRemote', n ? server.clients.map((c) => (c.usb ? 'USB · ' : 'WiFi · ') + c.name).join('\n') : 'Scan QR dari HP untuk mengontrol deck');
+  }
+  navDot('remote', server.error ? 'err' : n ? 'ok' : '');
 
+  // USB only shows up when a phone is actually plugged in.
   const ready = adb.devices.filter((d) => d.state === 'device' && d.reversed);
   const unauth = adb.devices.some((d) => d.state === 'unauthorized');
-  if (!adb.available) chip('#chipUsb', 'err', 'USB: adb tidak ada');
-  else if (ready.length) chip('#chipUsb', 'ok', `USB: ${ready[0].model || ready[0].serial}`);
-  else if (unauth) chip('#chipUsb', 'warn', 'USB: izinkan di HP');
-  else chip('#chipUsb', '', 'USB: tidak ada HP');
+  $('#chipUsb').classList.toggle('hidden', !ready.length && !unauth);
+  if (ready.length) chip('#chipUsb', 'ok', 'USB');
+  else if (unauth) chip('#chipUsb', 'warn', 'USB');
+  title('#chipUsb', ready.length ? `USB: ${ready[0].model || ready[0].serial}` : 'USB: izinkan USB debugging di HP');
 
-  const obsMap = { off: ['', 'OBS: mati'], connecting: ['warn', 'OBS: menghubungkan'], connected: ['ok', 'OBS: terhubung'], error: ['err', 'OBS: gagal'] };
-  const [oc, ol] = obsMap[obs.state] || ['', 'OBS'];
-  chip('#chipObs', oc, ol);
+  const obsMap = { off: ['', 'OBS belum dihubungkan — klik untuk mengatur'], connecting: ['warn', 'Menghubungkan ke OBS…'], connected: ['ok', 'OBS terhubung — klik untuk panel OBS'], error: ['err', 'Gagal terhubung ke OBS — klik untuk mengatur'] };
+  const [oc, ot] = obsMap[obs.state] || ['', 'OBS'];
+  chip('#chipObs', oc + (typeof obsUi !== 'undefined' && obsUi.open ? ' on' : ''), 'OBS');
+  title('#chipObs', obs.error ? `${ot}\n${obs.error}` : ot);
+  navDot('obs', oc);
 
   const dc = state.status.discord || { state: 'off' };
-  const dcMap = { off: ['', 'Discord'], connecting: ['warn', 'Discord…'], needAuth: ['warn', 'Discord: izin?'], authorizing: ['warn', 'Discord: izin?'], connected: ['ok', 'Discord'], error: ['err', 'Discord'] };
-  const [dcc, dcl] = dcMap[dc.state] || ['', 'Discord'];
-  chip('#chipDiscord', dcc, dcl);
+  const dcMap = { off: ['', 'Discord'], connecting: ['warn', 'Menghubungkan ke Discord…'], needAuth: ['warn', 'Discord perlu izin — klik untuk mengatur'], authorizing: ['warn', 'Menunggu izin di Discord'], connected: ['ok', 'Discord terhubung'], error: ['err', 'Discord gagal — klik untuk mengatur'] };
+  const [dcc, dct] = dcMap[dc.state] || ['', 'Discord'];
+  chip('#chipDiscord', dcc, 'Discord');
+  title('#chipDiscord', dc.error ? `${dct}\n${dc.error}` : dct);
   $('#chipDiscord').classList.toggle('hidden', dc.state === 'off');
+  navDot('discord', dc.state === 'off' ? '' : dcc);
 
-  $('#ccAddr').textContent = `${server.host}:${server.port}`;
   $('#cmAddr').textContent = `${server.host}:${server.port}`;
-  $('#ccPin').textContent = server.pin;
   $('#cmPin').textContent = server.pin;
   $('#cmUrl').textContent = server.url;
   if (server.url !== state.lastQr) {
     state.lastQr = server.url;
-    const data = await sb.qr(server.url);
-    $('#qrSmall').src = data;
-    $('#qrBig').src = data;
+    $('#qrBig').src = await sb.qr(server.url);
   }
   const cl = $('#cmClients');
   cl.innerHTML = '';
@@ -729,7 +757,7 @@ async function applyLibrary(lib) {
 // ---------------------------------------------------------------------------
 async function main() {
   const init = await sb.init();
-  $('#version').textContent = 'v' + init.version;
+  $('#version').textContent = init.version;
 
   const pending = new Map();
   const flushAnalyzed = debounce(() => {
@@ -796,9 +824,8 @@ async function main() {
 
   $('#stopAll').addEventListener('click', () => engine.stopAll());
   $('#openSettings').addEventListener('click', openSettings);
-  $('#chipUsb').addEventListener('click', openSettings);
-  $('#chipObs').addEventListener('click', openSettings);
-  $('#chipDiscord').addEventListener('click', openSettings);
+  $('#chipUsb').addEventListener('click', () => openSettings('remote'));
+  $('#chipDiscord').addEventListener('click', () => openSettings('discord'));
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a[data-url]');
     if (!link) return;
@@ -806,7 +833,6 @@ async function main() {
     sb.openUrl(link.dataset.url);
   });
   $('#chipRemote').addEventListener('click', () => openModal('#connectModal'));
-  $('#connectCard').addEventListener('click', () => openModal('#connectModal'));
   $('#cmUrl').addEventListener('click', (e) => {
     e.preventDefault();
     sb.openUrl(state.status.server.url);
@@ -834,6 +860,7 @@ async function main() {
 
   setupDrop();
   setupEditor();
+  setupSettingsNav();
   setupSettings();
   requestAnimationFrame(animate);
 }
