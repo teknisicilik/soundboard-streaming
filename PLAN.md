@@ -76,5 +76,8 @@ Status: `[x]` selesai · `[ ]` belum
 - [x] Contoh sound + adb di-embed ke EXE → satu EXE portable; data: installer = %APPDATA%, portable = `SoundboardData` di sebelah EXE
 - [x] Izin mic/output otomatis (WebView2), autoplay tanpa gesture, tanpa throttling saat di tray
 - [x] Tes: unit test Rust + `npm run test:e2e` (EXE asli + OBS tiruan + test:protocol)
+- [x] Integrasi Windows: volume/mute speaker & mic, volume/mute per aplikasi, tombol media, kirim kombinasi tombol, buka app/file/link (aksi deck + lampu)
+- [x] Integrasi Discord: RPC lokal (mute, deafen, volume, voice channel, lampu live) + pesan webhook; pengaturan Client ID/Secret + tombol Izinkan
+- [ ] Uji Discord dengan aplikasi Discord milik user (Authorize → mute/deafen/voice di server Teknisi Cilik)
 - [ ] Uji manual di PC streaming sungguhan (OBS asli, HP Android via WiFi & USB, VB-Cable)
 - [ ] Rilis v2.0.0

@@ -5,11 +5,13 @@
 
 mod adb;
 mod core;
+mod discord;
 mod hotkeys;
 mod obs;
 mod server;
 mod store;
 mod util;
+mod winsys;
 
 mod embedded {
     include!(concat!(env!("OUT_DIR"), "/embedded.rs"));
@@ -68,6 +70,8 @@ async fn app_init(core: Ctx<'_>) -> Result<Value, String> {
         "library": lib,
         "status": core.full_status(),
         "obs": core.obs.snapshot(),
+        "discord": core.discord.snapshot(),
+        "sys": core.sys_snapshot(),
         "version": core.app.package_info().version.to_string(),
         "dataDir": core.data_dir.display().to_string(),
     }))
@@ -164,13 +168,34 @@ async fn import_samples(core: Ctx<'_>) -> Result<Value, String> {
 #[tauri::command]
 async fn settings_update(core: Ctx<'_>, patch: Value) -> Result<Value, String> {
     let conn = |o: &store::ObsCfg| (o.enabled, o.url.clone(), o.password.clone());
-    let before = conn(&core.store.lock().unwrap().settings().obs);
+    let dconn = |d: &store::DiscordCfg| (d.enabled, d.client_id.trim().to_string(), d.client_secret.trim().to_string());
+    let (before, dbefore) = {
+        let st = core.store.lock().unwrap();
+        (conn(&st.settings().obs), dconn(&st.settings().discord))
+    };
+    let mut patch = patch;
+    // Tokens belong to one Discord application: a new Client ID needs a new consent.
+    let new_id = patch.pointer("/discord/clientId").and_then(Value::as_str).map(|s| s.trim().to_string());
+    if new_id.is_some_and(|id| id != dbefore.1) {
+        for k in ["accessToken", "refreshToken"] {
+            patch["discord"][k] = json!("");
+        }
+        patch["discord"]["expiresAt"] = json!(0);
+    }
     let st = core.with_store(|s| s.update_settings(&patch));
     if patch.get("stopAllHotkey").is_some() {
         core.register_hotkeys();
     }
     if conn(&st.obs) != before {
         core.obs.reconfigure();
+    }
+    if dconn(&st.discord) != dbefore {
+        core.discord.set_config(st.discord.clone());
+        if st.discord.enabled {
+            core.discord.reconfigure();
+        } else {
+            core.discord.disconnect();
+        }
     }
     core.push_status();
     Ok(serde_json::to_value(st).unwrap())
@@ -252,6 +277,21 @@ async fn deck_up(core: Ctx<'_>, id: String) -> Result<(), String> {
 async fn obs_scene_sound(core: Ctx<'_>, scene: String, id: Option<String>) -> Result<(), String> {
     core.set_scene_sound(&scene, id.as_deref().unwrap_or(""));
     Ok(())
+}
+
+#[tauri::command]
+async fn discord_authorize(core: Ctx<'_>) -> Result<(), String> {
+    core.discord.authorize().await
+}
+
+#[tauri::command]
+async fn discord_channels(core: Ctx<'_>) -> Result<Vec<Value>, String> {
+    core.discord.voice_channels().await
+}
+
+#[tauri::command]
+async fn win_audio_apps() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(winsys::audio_apps).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -388,17 +428,29 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tauri::async_runtime::spawn(core.clone().adb_loop());
     let c = core.clone();
     tauri::async_runtime::spawn(async move {
-        if c.store.lock().unwrap().settings().obs.enabled {
+        let (obs_on, discord_on) = {
+            let st = c.store.lock().unwrap();
+            (st.settings().obs.enabled, st.settings().discord.enabled)
+        };
+        if obs_on {
             c.obs.connect();
         }
+        if discord_on {
+            c.discord.connect();
+        }
     });
+    core.clone().sys_loop();
     core.register_hotkeys();
     Ok(())
 }
 
 fn main() {
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_window(app)))
+    let mut builder = tauri::Builder::default();
+    // A separate data folder (SBS_USERDATA, used by the tests) is a separate instance.
+    if std::env::var_os("SBS_USERDATA").is_none() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_window(app)));
+    }
+    let app = builder
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -426,6 +478,9 @@ fn main() {
             hotkeys_suspend,
             engine_state,
             engine_started,
+            discord_authorize,
+            discord_channels,
+            win_audio_apps,
         ])
         .build(tauri::generate_context!())
         .expect("gagal memulai Soundboard Streaming");
@@ -435,6 +490,7 @@ fn main() {
             if let Some(core) = app.try_state::<Arc<Core>>() {
                 core.flush();
                 core.obs.disconnect();
+                core.discord.disconnect();
                 // Only stop the adb server we shipped; leave a developer's own adb alone.
                 if core.adb.bundled {
                     core.adb.kill_server_blocking();

@@ -42,6 +42,7 @@ Tekan tombol di HP, suara keluar di PC, dan bisa langsung masuk ke OBS atau Disc
 - [Mengelola sound](#mengelola-sound)
 - [Deck (ala Stream Deck)](#deck-ala-stream-deck)
 - [Integrasi OBS](#integrasi-obs)
+- [Integrasi Discord](#integrasi-discord)
 - [Hotkey keyboard](#hotkey-keyboard)
 - [Masalah umum](#masalah-umum)
 - [Untuk developer](#untuk-developer)
@@ -213,6 +214,16 @@ Deck adalah halaman berisi tombol besar yang bisa kamu isi bebas, mirip Stream D
 | 👁️ Tampil/sembunyi source | Pilih scene (kosong = scene yang sedang tayang) dan nama source |
 | ⏱️ Tunggu | Jeda 0–10.000 ms di antara aksi |
 | 📁 Buka halaman deck | Pindah ke halaman lain (seperti folder di Stream Deck) |
+| 🔉 Volume Windows | Atur ke nilai tertentu, naikkan, atau turunkan volume speaker default |
+| 🔇 Mute speaker · 🎤 Mute mic Windows | Mode *Toggle / Mute / Unmute* untuk speaker dan mic default Windows |
+| 🎚️ Volume aplikasi · 🔕 Mute aplikasi | Per aplikasi yang sedang memutar suara (mis. `chrome`, `Spotify`), seperti di Volume Mixer |
+| ⏯️ Tombol media | Play/pause, berikutnya, sebelumnya, stop (Spotify, YouTube, dll.) |
+| ⌨️ Tekan kombinasi tombol | Mengirim mis. `Ctrl+Shift+M` ke aplikasi yang sedang aktif |
+| 🚀 Buka aplikasi / file / link | Path `.exe`, file, folder, atau `https://…` |
+| 🎙️ Discord: mute · 🎧 deafen | Mode *Toggle / Mute / Unmute* di aplikasi Discord PC ([perlu disambungkan](#integrasi-discord)) |
+| 🔊 Discord: volume | Volume mic (0–100) atau suara orang lain (0–200) |
+| 📞 Discord: masuk/keluar voice | Pilih voice channel dari server kamu, atau keluar dari voice |
+| 💬 Discord: kirim pesan | Lewat webhook channel, mis. pengumuman "Aku LIVE!" |
 
 ### Contoh tombol
 - **BRB dengan sound transisi:** 🔊 whoosh → ⏱️ 300 ms → 🎬 BRB → 👁️ sembunyikan *Webcam*.
@@ -221,7 +232,7 @@ Deck adalah halaman berisi tombol besar yang bisa kamu isi bebas, mirip Stream D
 - **Folder meme:** buat halaman *Meme* berisi tombol sound, lalu di halaman utama buat tombol 📁 *Buka halaman: Meme*, dan di halaman *Meme* buat tombol ⬅️ *Kembali*.
 
 ### Lampu tombol
-Tombol menyala sesuai keadaan dari aksi pertamanya: scene yang sedang tayang (**TAYANG**, merah), scene di preview (**PREVIEW**, hijau), **LIVE / REC** beserta timer, **MUTE**, source yang **TERSEMBUNYI**, dan sound yang sedang main (▶). Tombol OBS tampil redup saat OBS belum terhubung.
+Tombol menyala sesuai keadaan dari aksi pertamanya: scene yang sedang tayang (**TAYANG**, merah), scene di preview (**PREVIEW**, hijau), **LIVE / REC** beserta timer, **MUTE**, source yang **TERSEMBUNYI**, dan sound yang sedang main (▶). Tombol OBS tampil redup saat OBS belum terhubung. Tombol Windows menampilkan volume dan **MUTE / MIC ON**, tombol Discord menampilkan **MUTE / DEAFEN / DI VOICE** (redup saat Discord belum terhubung).
 
 ### Di HP
 Buka web remote (scan QR di PC), tab **🎛️ Deck**. Halaman tampil sebagai pilihan di atas. Tombol stream selalu meminta konfirmasi supaya siaran tidak mulai atau berhenti karena tertekan tanpa sengaja.
@@ -253,6 +264,20 @@ Contoh: pindah ke scene *BRB* memutar "whoosh", dan pindah ke *Ending* memutar j
 ### Lainnya
 - **Ganti scene dari pad:** edit pad → *Scene OBS saat diputar*.
 - **Now playing:** buat source *Text (GDI+)* di OBS, lalu pilih di *Source Text untuk "now playing"*. Judul sound yang sedang main akan tampil di stream.
+
+---
+
+## Integrasi Discord
+Tombol deck bisa mute/deafen, mengatur volume, dan masuk/keluar voice channel di aplikasi Discord yang terbuka di PC yang sama (lewat RPC lokal Discord). Discord hanya mengizinkan ini untuk aplikasi Discord milikmu sendiri, jadi sekali saja:
+
+1. Buka [Discord Developer Portal](https://discord.com/developers/applications) → **New Application** (nama bebas, mis. *Soundboard*).
+2. Menu **OAuth2**: salin **Client ID**, klik **Reset Secret** lalu salin **Client Secret**, dan di **Redirects** tambahkan `http://localhost` → **Save Changes**.
+3. Di Soundboard: ⚙️ Pengaturan → 💬 Discord → centang **Hubungkan ke Discord**, isi Client ID & Client Secret.
+4. Klik **🔑 Izinkan di Discord**, lalu klik **Authorize** di jendela yang muncul di Discord.
+
+Izin disimpan dan diperbarui otomatis. Client Secret dan token hanya disimpan di `library.json` di PC kamu.
+
+**Pesan ke channel** (aksi 💬) tidak butuh langkah di atas: cukup buat webhook di server kamu (Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL) dan tempel di Pengaturan → Discord → Webhook.
 
 ---
 

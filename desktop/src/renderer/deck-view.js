@@ -8,6 +8,8 @@ const deckUi = {
   view: localStorage.getItem('view') || 'deck',
   pageId: localStorage.getItem('deckPage') || '',
   editingId: null,
+  sys: {}, // Windows speaker / mic
+  discord: {}, // Discord voice state
 };
 
 function deckData() {
@@ -25,6 +27,8 @@ function deckCtx() {
     pages: deckData().pages,
     obs: obsUi.snap,
     playing: state.playing,
+    sys: deckUi.sys,
+    discord: deckUi.discord,
   };
 }
 
@@ -285,6 +289,60 @@ function modeSelect(a, onChange) {
   return sel;
 }
 
+function numberInput(value, min, max, step, onChange) {
+  const n = el('input', { type: 'number', min, max, step, value });
+  n.addEventListener('change', () => onChange(Math.max(min, Math.min(max, +n.value || 0))));
+  return n;
+}
+
+function opSelect(a, onChange) {
+  const sel = el('select', { onchange: (e) => onChange(e.target.value) });
+  for (const [k, v] of Object.entries(SBDeck.VOL_OPS)) sel.append(el('option', { value: k, selected: (a.op || 'set') === k }, v));
+  return sel;
+}
+
+function textInput(value, placeholder, onChange) {
+  const i = el('input', { value: value || '', placeholder });
+  i.addEventListener('change', () => onChange(i.value.trim()));
+  return i;
+}
+
+function keysInput(a, onChange) {
+  const i = el('input', { value: a.keys || '', readonly: true, placeholder: 'klik lalu tekan kombinasi' });
+  attachHotkeyCapture(i, onChange);
+  return i;
+}
+
+function discordChannelSelect(a, onChange) {
+  const sel = el('select', {});
+  const cur = a.channel ? el('option', { value: a.channel, selected: true }, a.name || a.channel) : null;
+  sel.append(el('option', { value: '' }, '— keluar dari voice —'));
+  if (cur) sel.append(cur);
+  sel.append(el('option', { value: '', disabled: true }, 'memuat daftar voice channel…'));
+  sb.discordChannels().then((list) => {
+    sel.innerHTML = '';
+    sel.append(el('option', { value: '' }, '— keluar dari voice —'));
+    let found = false;
+    for (const g of [...new Set(list.map((c) => c.guild))]) {
+      const og = el('optgroup', { label: g });
+      for (const c of list.filter((x) => x.guild === g)) {
+        found = found || c.id === a.channel;
+        og.append(el('option', { value: c.id, selected: c.id === a.channel }, c.name));
+      }
+      sel.append(og);
+    }
+    if (a.channel && !found) sel.append(el('option', { value: a.channel, selected: true }, (a.name || a.channel) + ' (tidak ditemukan)'));
+  }, (err) => {
+    const last = sel.lastChild;
+    last.textContent = String(err);
+  });
+  sel.addEventListener('change', () => {
+    const o = sel.selectedOptions[0];
+    onChange(sel.value, sel.value ? o.textContent : '');
+  });
+  return sel;
+}
+
 function renderActions(btn) {
   const box = $('#dkActions');
   box.innerHTML = '';
@@ -315,6 +373,36 @@ function renderActions(btn) {
         p.append(n, el('span', { class: 'muted tiny', style: 'flex:0 0 auto;align-self:center' }, 'ms'));
         break;
       }
+      case 'sysVolume':
+      case 'appVolume':
+      case 'discordVolume': {
+        if (a.type === 'appVolume') p.append(comboInput(a.app, [], 'nama aplikasi (mis. chrome)', setF('app'), () => sb.winAudioApps()));
+        if (a.type === 'discordVolume') {
+          const tg = el('select', { onchange: (e) => { a.target = e.target.value; save(); } },
+            el('option', { value: 'input', selected: a.target !== 'output' }, 'Mic (input)'),
+            el('option', { value: 'output', selected: a.target === 'output' }, 'Suara orang (output)'));
+          p.append(tg);
+        }
+        const max = a.type === 'discordVolume' ? 200 : 100;
+        p.append(opSelect(a, setF('op')), numberInput(a.value != null ? a.value : 50, 0, max, 1, setF('value')),
+          el('span', { class: 'muted tiny', style: 'flex:0 0 auto;align-self:center' }, '%'));
+        break;
+      }
+      case 'appMute':
+        p.append(comboInput(a.app, [], 'nama aplikasi (mis. chrome)', setF('app'), () => sb.winAudioApps()), modeSelect(a, setF('mode')));
+        break;
+      case 'media': {
+        const sel = el('select', { onchange: (e) => { a.key = e.target.value; save(); } });
+        for (const [k, v] of Object.entries(SBDeck.MEDIA)) sel.append(el('option', { value: k, selected: (a.key || 'playPause') === k }, v));
+        p.append(sel);
+        break;
+      }
+      case 'keys': p.append(keysInput(a, setF('keys'))); break;
+      case 'open': p.append(textInput(a.target, 'C:\\…\\app.exe, folder, atau https://…', setF('target'))); break;
+      case 'discordVoice':
+        p.append(discordChannelSelect(a, (id, name) => { a.channel = id; a.name = name; save(); }));
+        break;
+      case 'discordMsg': p.append(textInput(a.text, 'isi pesan, mis. Aku LIVE sekarang! @everyone', setF('text'))); break;
       case 'page': {
         const sel = el('select', { onchange: (e) => { a.page = e.target.value; save(); } });
         sel.append(el('option', { value: '' }, '— pilih halaman —'));
@@ -352,6 +440,9 @@ function setupDeckEditor() {
     const o = obsUi.snap || {};
     if (a.type === 'scene' && o.scenes && o.scenes.length) a.name = o.scenes[0];
     if (a.type === 'mute' && o.inputs && o.inputs.length) a.input = o.inputs[0].name;
+    if (a.type === 'sysVolume' || a.type === 'appVolume') Object.assign(a, { op: 'up', value: 10 });
+    if (a.type === 'discordVolume') Object.assign(a, { target: 'output', op: 'set', value: 100 });
+    if (a.type === 'discordMsg') a.text = 'Aku sedang LIVE sekarang!';
     updBtn({ actions: [...f.btn.actions, a] }).then(() => fillDeckEditor(true));
   });
   $('#dkLabel').addEventListener('input', (e) => updBtnSlow({ label: e.target.value }));
@@ -445,7 +536,19 @@ function doFill() {
     localStorage.setItem('deckSize', e.target.value);
   });
   setupDeckEditor();
-  sb.onObs(() => refreshDeckState());
+  // This listener is registered before obs-panel.js's (that one waits for init),
+  // so take the snapshot from the event instead of reading a stale obsUi.snap.
+  sb.onObs((snap) => {
+    obsUi.snap = snap;
+    refreshDeckState();
+  });
+  sb.onSys((s) => { deckUi.sys = s; refreshDeckState(); });
+  sb.onDiscord((d) => { deckUi.discord = d; refreshDeckState(); });
+  sb.init().then((i) => {
+    deckUi.sys = i.sys || {};
+    deckUi.discord = i.discord || {};
+    refreshDeckState();
+  });
   // app.js calls these hooks
   window.deckOnLibrary = () => {
     if (deckUi.view === 'deck') renderDeck();

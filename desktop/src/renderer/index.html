@@ -32,6 +32,9 @@
       <button class="chip" id="chipObs" title="Status OBS">
         <span class="dot"></span><span class="label">OBS</span>
       </button>
+      <button class="chip hidden" id="chipDiscord" title="Status Discord">
+        <span class="dot"></span><span class="label">Discord</span>
+      </button>
     </div>
 
     <div class="master">
@@ -325,6 +328,25 @@
           </div>
           <label>Source Text untuk "now playing" <select id="stObsText"></select></label>
           <div class="tiny" id="stObsStatus"></div>
+        </section>
+
+        <section>
+          <h3>💬 Discord</h3>
+          <p class="muted tiny">Tombol deck bisa mute/deafen, atur volume dan masuk/keluar voice channel di aplikasi Discord PC ini. Discord hanya mengizinkan ini untuk aplikasi milikmu sendiri:
+            buka <a href="#" data-url="https://discord.com/developers/applications">Discord Developer Portal</a> → <b>New Application</b> → menu <b>OAuth2</b> → salin <b>Client ID</b> dan <b>Client Secret</b>, lalu di <b>Redirects</b> tambahkan <code>http://localhost</code> dan simpan. Setelah itu klik <b>Izinkan</b> di bawah dan setujui di jendela Discord.</p>
+          <label class="check"><input type="checkbox" id="stDcEnabled" /> Hubungkan ke Discord</label>
+          <div class="row2">
+            <label>Client ID <input id="stDcId" placeholder="123456789012345678" /></label>
+            <label>Client Secret <input id="stDcSecret" type="password" /></label>
+          </div>
+          <div class="row">
+            <button class="btn" id="stDcAuth" type="button">🔑 Izinkan di Discord</button>
+            <span class="tiny" id="stDcStatus" style="align-self:center"></span>
+          </div>
+          <label>Webhook untuk pesan (opsional)
+            <input id="stDcWebhook" type="password" placeholder="https://discord.com/api/webhooks/…" />
+          </label>
+          <p class="muted tiny">Webhook: di server kamu → Edit Channel → Integrations → Webhooks → New Webhook → Copy Webhook URL. Dipakai aksi deck "Discord: kirim pesan".</p>
         </section>
 
         <section>

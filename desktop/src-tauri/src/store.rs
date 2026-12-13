@@ -15,7 +15,18 @@ const MODES: &[&str] = &["overlap", "restart", "toggle", "loop", "hold"];
 pub const DECK_ACTIONS: &[&str] = &[
     "sound", "stopAll", "scene", "transition", "studio", "stream", "record", "recordPause", "replay", "replaySave",
     "vcam", "mute", "source", "delay", "page",
+    // Windows
+    "sysVolume", "sysMute", "micMute", "appVolume", "appMute", "media", "keys", "open",
+    // Discord
+    "discordMute", "discordDeafen", "discordVolume", "discordVoice", "discordMsg",
 ];
+/// Actions with a toggle / on / off mode.
+const MODE_ACTIONS: &[&str] = &[
+    "studio", "stream", "record", "replay", "vcam", "mute", "source", "sysMute", "micMute", "appMute", "discordMute",
+    "discordDeafen",
+];
+const VOLUME_OPS: &[&str] = &["set", "up", "down"];
+const MEDIA_KEYS: &[&str] = &["playPause", "next", "prev", "stop"];
 const TOGGLE_MODES: &[&str] = &["toggle", "on", "off"];
 const PALETTE: &[&str] = &["#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b"];
 
@@ -37,6 +48,19 @@ pub struct ObsCfg {
     pub scene_sounds: BTreeMap<String, String>,
 }
 
+#[derive(Clone, Serialize, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscordCfg {
+    pub enabled: bool,
+    pub client_id: String,
+    pub client_secret: String,
+    pub webhook: String,
+    pub access_token: String,
+    pub refresh_token: String,
+    /// ms since epoch
+    pub expires_at: u64,
+}
+
 #[derive(Clone, Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -51,6 +75,7 @@ pub struct Settings {
     pub mic: OutputCfg,
     pub stop_all_hotkey: String,
     pub obs: ObsCfg,
+    pub discord: DiscordCfg,
     pub close_to_tray: bool,
 }
 
@@ -74,6 +99,7 @@ impl Default for Settings {
                 now_playing_source: String::new(),
                 scene_sounds: BTreeMap::new(),
             },
+            discord: DiscordCfg::default(),
             close_to_tray: true,
         }
     }
@@ -198,6 +224,19 @@ fn obs_from(v: Option<&Value>, d: &ObsCfg) -> ObsCfg {
     }
 }
 
+fn discord_from(v: Option<&Value>, d: &DiscordCfg) -> DiscordCfg {
+    let o = v.cloned().unwrap_or(Value::Null);
+    DiscordCfg {
+        enabled: get_bool(&o, "enabled", d.enabled),
+        client_id: get_string(&o, "clientId", &d.client_id),
+        client_secret: get_string(&o, "clientSecret", &d.client_secret),
+        webhook: get_string(&o, "webhook", &d.webhook),
+        access_token: get_string(&o, "accessToken", &d.access_token),
+        refresh_token: get_string(&o, "refreshToken", &d.refresh_token),
+        expires_at: o.get("expiresAt").and_then(Value::as_f64).map(|x| x.max(0.0) as u64).unwrap_or(d.expires_at),
+    }
+}
+
 /// Reads settings from JSON, falling back to `d` for missing or mistyped fields.
 fn settings_from(v: &Value, d: &Settings) -> Settings {
     let pin = v
@@ -218,6 +257,7 @@ fn settings_from(v: &Value, d: &Settings) -> Settings {
         mic: output_from(v.get("mic"), &d.mic),
         stop_all_hotkey: get_string(v, "stopAllHotkey", &d.stop_all_hotkey),
         obs: obs_from(v.get("obs"), &d.obs),
+        discord: discord_from(v.get("discord"), &d.discord),
         close_to_tray: get_bool(v, "closeToTray", d.close_to_tray),
     }
 }
@@ -276,9 +316,43 @@ pub fn clean_action(a: &Value) -> Option<Value> {
         "page" => {
             out.insert("page".into(), s("page", 40));
         }
+        "sysVolume" | "appVolume" | "discordVolume" => {
+            let op = a.get("op").and_then(Value::as_str).filter(|o| VOLUME_OPS.contains(o)).unwrap_or("set");
+            out.insert("op".into(), json!(op));
+            let max = if ty == "discordVolume" { 200.0 } else { 100.0 };
+            let fallback = if op == "set" { 50.0 } else { 10.0 };
+            out.insert("value".into(), json!(clamp_opt(a.get("value"), 0.0, max, fallback)));
+            if ty == "appVolume" {
+                out.insert("app".into(), s("app", 120));
+            }
+            if ty == "discordVolume" {
+                let t = if a.get("target").and_then(Value::as_str) == Some("output") { "output" } else { "input" };
+                out.insert("target".into(), json!(t));
+            }
+        }
+        "appMute" => {
+            out.insert("app".into(), s("app", 120));
+        }
+        "media" => {
+            let k = a.get("key").and_then(Value::as_str).filter(|k| MEDIA_KEYS.contains(k)).unwrap_or("playPause");
+            out.insert("key".into(), json!(k));
+        }
+        "keys" => {
+            out.insert("keys".into(), s("keys", 60));
+        }
+        "open" => {
+            out.insert("target".into(), s("target", 500));
+        }
+        "discordVoice" => {
+            out.insert("channel".into(), s("channel", 40));
+            out.insert("name".into(), s("name", 120));
+        }
+        "discordMsg" => {
+            out.insert("text".into(), s("text", 2000));
+        }
         _ => {}
     }
-    if ["studio", "stream", "record", "replay", "vcam", "mute", "source"].contains(&ty) {
+    if MODE_ACTIONS.contains(&ty) {
         let m = a.get("mode").and_then(Value::as_str).filter(|m| TOGGLE_MODES.contains(m)).unwrap_or("toggle");
         out.insert("mode".into(), json!(m));
     }
@@ -928,6 +1002,16 @@ mod tests {
         assert_eq!(b.actions.len(), 2);
         assert_eq!(b.actions[1], json!({ "type": "stream", "mode": "toggle" }));
         assert_eq!(b.color, "#334155");
+        assert_eq!(
+            clean_action(&json!({ "type": "sysVolume", "op": "up" })).unwrap(),
+            json!({ "type": "sysVolume", "op": "up", "value": 10.0 })
+        );
+        assert_eq!(
+            clean_action(&json!({ "type": "discordVolume", "target": "output", "value": 999 })).unwrap()["value"],
+            json!(200.0)
+        );
+        assert_eq!(clean_action(&json!({ "type": "micMute" })).unwrap()["mode"], json!("toggle"));
+        assert_eq!(clean_action(&json!({ "type": "media", "key": "rm -rf" })).unwrap()["key"], json!("playPause"));
     }
 
     #[test]

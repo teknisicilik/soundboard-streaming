@@ -300,7 +300,7 @@ async fn client_loop(core: Arc<Core>, socket: WebSocket, addr: SocketAddr) {
             id = Some(cid);
             send(
                 &tx,
-                &json!({ "t": "welcome", "server": hostname(), "version": PROTOCOL_VERSION, "usb": loopback, "features": ["obs", "deck"] }),
+                &json!({ "t": "welcome", "server": hostname(), "version": PROTOCOL_VERSION, "usb": loopback, "features": ["obs", "deck", "sys", "discord"] }),
             );
             for v in core.welcome_messages() {
                 send(&tx, &v);

@@ -54,6 +54,14 @@ function writeLibrary(dir, password) {
           { id: 'mic', label: 'Mic', actions: [{ type: 'mute', input: 'Mic/Aux', mode: 'toggle' }] },
           { id: 'broken', label: 'Rusak', actions: [{ type: 'scene', name: 'Tidak Ada' }, { type: 'sound', id: 'hilang' }] },
           { id: 'page', label: 'Hal', actions: [{ type: 'page', page: 'x' }, { type: 'stopAll' }] },
+          // Windows: every press below is undone by a second press
+          { id: 'winMute', actions: [{ type: 'sysMute', mode: 'toggle' }] },
+          { id: 'winMic', actions: [{ type: 'micMute', mode: 'toggle' }] },
+          { id: 'volUp', actions: [{ type: 'sysVolume', op: 'up', value: 2 }] },
+          { id: 'volDown', actions: [{ type: 'sysVolume', op: 'down', value: 2 }] },
+          { id: 'appX', actions: [{ type: 'appMute', app: 'aplikasi-yang-tidak-ada', mode: 'on' }] },
+          { id: 'dcMute', actions: [{ type: 'discordMute', mode: 'toggle' }] },
+          { id: 'dcMsg', actions: [{ type: 'discordMsg', text: 'halo' }] },
         ],
       }],
     },
@@ -225,7 +233,7 @@ async function main() {
 
     // 5. deck
     const dk = s.last('deck');
-    ok(dk && dk.pages[0].buttons.length === 6, 'deck dikirim ke remote');
+    ok(dk && dk.pages[0].buttons.length === 13, 'deck dikirim ke remote');
     s.send({ t: 'obs', a: 'scene', name: 'Gameplay' });
     await until(() => L().program === 'Gameplay');
     s.clear();
@@ -257,9 +265,45 @@ async function main() {
     s.send({ t: 'deckDown', id: 'tidak-ada' });
     const e3 = await s.wait((m) => m.t === 'toast' && m.err);
     ok(e3 && /Tombol tidak ada/.test(e3.msg), 'tombol tidak dikenal → error');
+
+    // 6. Windows audio (real default devices; each change is reverted)
+    const sys0 = s.last('sys');
+    ok(sys0 && 'volume' in sys0 && 'micMuted' in sys0, `status Windows dikirim (${JSON.stringify(sys0)})`);
+    const sysNow = () => s.last('sys') || {};
+    if (sys0 && sys0.volume != null) {
+      s.send({ t: 'deckDown', id: 'winMute' });
+      ok(await until(() => sysNow().muted === !sys0.muted), 'deck: speaker Windows mute toggle');
+      s.send({ t: 'deckDown', id: 'winMute' });
+      ok(await until(() => sysNow().muted === sys0.muted), 'deck: speaker Windows kembali seperti semula');
+      const [first, second, dir] = sys0.volume >= 2 ? ['volDown', 'volUp', -2] : ['volUp', 'volDown', 2];
+      s.send({ t: 'deckDown', id: first });
+      ok(await until(() => sysNow().volume === sys0.volume + dir), `deck: volume Windows ${sys0.volume} → ${sys0.volume + dir}`);
+      s.send({ t: 'deckDown', id: second });
+      ok(await until(() => sysNow().volume === sys0.volume), 'deck: volume Windows kembali');
+    }
+    if (sys0 && sys0.micVolume != null) {
+      s.send({ t: 'deckDown', id: 'winMic' });
+      ok(await until(() => sysNow().micMuted === !sys0.micMuted), 'deck: mic Windows mute toggle');
+      s.send({ t: 'deckDown', id: 'winMic' });
+      ok(await until(() => sysNow().micMuted === sys0.micMuted), 'deck: mic Windows kembali seperti semula');
+    }
+    s.clear();
+    s.send({ t: 'deckDown', id: 'appX' });
+    const e4 = await s.wait((m) => m.t === 'toast' && m.err);
+    ok(e4 && /tidak memutar audio/.test(e4.msg), `app tidak ada → error (${e4 && e4.msg})`);
+
+    // 7. Discord off: the buttons explain instead of failing silently
+    const dc = s.last('discord');
+    ok(dc && dc.state === 'off' && dc.enabled === false, 'status Discord dikirim (mati)');
+    s.send({ t: 'deckDown', id: 'dcMute' });
+    const e5 = await s.wait((m) => m.t === 'toast' && m.err);
+    ok(e5 && /Discord/.test(e5.msg), `Discord mati → error (${e5 && e5.msg})`);
+    s.send({ t: 'deckDown', id: 'dcMsg' });
+    const e6 = await s.wait((m) => m.t === 'toast' && m.err);
+    ok(e6 && /Webhook/.test(e6.msg), `webhook kosong → error (${e6 && e6.msg})`);
     s.ws.close();
 
-    // 6. the generic protocol test against the same instance
+    // 8. the generic protocol test against the same instance
     // Async on purpose: the mock OBS lives in this process and must keep answering.
     const r = await new Promise((resolve) => {
       const child = spawn(process.execPath, [path.join(__dirname, 'protocol-test.js')], {

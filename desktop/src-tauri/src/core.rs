@@ -2,6 +2,8 @@
 // the remote server, OBS and adb. Mirrors what main.js did in the Electron app.
 
 use crate::adb::Adb;
+use crate::discord::{Discord, DiscordEvent};
+use crate::winsys::{self, Dev};
 use crate::hotkeys::parse_accel;
 use crate::obs::{Obs, ObsEvent};
 use crate::server::{lan_addresses, tagged, Client};
@@ -25,7 +27,9 @@ pub struct Core {
     pub data_dir: PathBuf,
     pub store: Mutex<Store>,
     pub obs: Arc<Obs>,
+    pub discord: Arc<Discord>,
     pub adb: Adb,
+    sys: Mutex<Value>, // speaker / mic state of Windows, for deck lamps
     pub clients: Mutex<HashMap<u64, Client>>,
     pub next_client: AtomicU64,
     /// (port, error) of the remote server
@@ -43,12 +47,15 @@ pub struct Core {
 impl Core {
     pub fn new(app: AppHandle, data_dir: PathBuf, store: Store, adb: Adb) -> Arc<Core> {
         let obs = Obs::new(store.settings().obs.clone());
+        let discord = Discord::new(store.settings().discord.clone());
         let core = Arc::new(Core {
             app,
             data_dir,
             store: Mutex::new(store),
             obs,
+            discord,
             adb,
+            sys: Mutex::new(json!({})),
             clients: Mutex::new(HashMap::new()),
             next_client: AtomicU64::new(1),
             server: Mutex::new((0, String::new())),
@@ -65,6 +72,12 @@ impl Core {
         core.obs.set_handler(Box::new(move |e| {
             if let Some(c) = weak.upgrade() {
                 c.on_obs_event(e);
+            }
+        }));
+        let weak = Arc::downgrade(&core);
+        core.discord.set_handler(Box::new(move |e| {
+            if let Some(c) = weak.upgrade() {
+                c.on_discord_event(e);
             }
         }));
         core
@@ -121,7 +134,10 @@ impl Core {
     }
 
     pub fn full_status(&self) -> Value {
-        json!({ "server": self.server_status(), "adb": self.adb.status(), "obs": self.obs.status() })
+        json!({
+            "server": self.server_status(), "adb": self.adb.status(), "obs": self.obs.status(),
+            "discord": self.discord.status(),
+        })
     }
 
     pub fn push_status(&self) {
@@ -151,6 +167,8 @@ impl Core {
             json!({ "t": "playing", "items": self.playing.lock().unwrap().clone() }),
             tagged("obs", self.obs.snapshot()),
             tagged("deck", deck),
+            tagged("sys", self.sys.lock().unwrap().clone()),
+            tagged("discord", self.discord.snapshot()),
         ]
     }
 
@@ -170,7 +188,7 @@ impl Core {
 
     fn on_changed(self: &Arc<Self>, changes: &[Change]) {
         self.save.notify_one();
-        let (lib, remote_lib, deck, master, obs_cfg) = {
+        let (lib, remote_lib, deck, master, obs_cfg, discord_cfg) = {
             let st = self.store.lock().unwrap();
             (
                 serde_json::to_value(&st.data).unwrap(),
@@ -178,6 +196,7 @@ impl Core {
                 st.remote_deck(),
                 st.settings().master_volume,
                 st.settings().obs.clone(),
+                st.settings().discord.clone(),
             )
         };
         self.emit("lib:changed", lib);
@@ -194,6 +213,7 @@ impl Core {
             self.broadcast(&json!({ "t": "master", "v": master }));
             self.obs.set_config(obs_cfg);
             self.obs.refresh_snapshot(); // scene sounds live in the settings
+            self.discord.set_config(discord_cfg);
         }
         if hotkeys {
             self.register_hotkeys();
@@ -490,6 +510,47 @@ impl Core {
         }
     }
 
+    fn on_discord_event(self: &Arc<Self>, e: DiscordEvent) {
+        match e {
+            DiscordEvent::Status => self.push_status(),
+            DiscordEvent::Live(snap) => {
+                self.broadcast(&tagged("discord", snap.clone()));
+                self.emit("discord:live", snap);
+            }
+            DiscordEvent::Tokens(access, refresh, expires) => {
+                let patch = json!({ "discord": { "accessToken": access, "refreshToken": refresh, "expiresAt": expires } });
+                self.with_store(|st| st.update_settings(&patch));
+            }
+            DiscordEvent::Notice(msg) => self.toast(&msg),
+        }
+    }
+
+    // ---- Windows audio state ---------------------------------------------------------
+    /// Polls the default speaker / mic once a second (they change outside the app too).
+    pub fn sys_loop(self: Arc<Self>) {
+        std::thread::spawn(move || loop {
+            self.refresh_sys();
+            std::thread::sleep(Duration::from_millis(1000));
+        });
+    }
+
+    fn refresh_sys(&self) {
+        let snap = winsys::snapshot();
+        {
+            let mut cur = self.sys.lock().unwrap();
+            if *cur == snap {
+                return;
+            }
+            *cur = snap.clone();
+        }
+        self.broadcast(&tagged("sys", snap.clone()));
+        self.emit("sys:live", snap);
+    }
+
+    pub fn sys_snapshot(&self) -> Value {
+        self.sys.lock().unwrap().clone()
+    }
+
     // ---- audio engine reports ----------------------------------------------------------
     pub fn engine_state(self: &Arc<Self>, items: Value) {
         let items = if items.is_array() { items } else { json!([]) };
@@ -587,6 +648,27 @@ impl Core {
             "studio" | "stream" | "record" | "replay" | "vcam" => json!({ "a": ty, "on": mode_on }),
             "mute" => json!({ "a": "mute", "name": field("input"), "on": mode_on }),
             "source" => json!({ "a": "itemByName", "scene": field("scene"), "source": field("source"), "on": mode_on }),
+            "sysVolume" | "sysMute" | "micMute" | "appVolume" | "appMute" | "media" | "keys" => {
+                let a = a.clone();
+                let r = tauri::async_runtime::spawn_blocking(move || run_windows(&a)).await;
+                let r = r.unwrap_or_else(|e| Err(e.to_string()));
+                let me = self.clone();
+                tauri::async_runtime::spawn_blocking(move || me.refresh_sys());
+                return r.err().map(|e| format!("Windows: {e}")).unwrap_or_default();
+            }
+            "open" => return self.open_target(&field("target")).err().unwrap_or_default(),
+            "discordMute" | "discordDeafen" | "discordVolume" | "discordVoice" | "discordMsg" => {
+                let on = mode_on.as_bool();
+                let num = |k: &str| a.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+                let r = match ty {
+                    "discordMute" => self.discord.set_mute(on).await,
+                    "discordDeafen" => self.discord.set_deaf(on).await,
+                    "discordVolume" => self.discord.set_volume(&field("target"), &field("op"), num("value")).await,
+                    "discordVoice" => self.discord.select_voice(&field("channel")).await,
+                    _ => self.discord.webhook(&field("text")).await,
+                };
+                return r.err().map(|e| format!("Discord: {e}")).unwrap_or_default();
+            }
             _ => return String::new(), // 'page' is client side
         };
         let e = self.obs.command(&cmd).await;
@@ -595,6 +677,21 @@ impl Core {
         } else {
             format!("OBS: {e}")
         }
+    }
+
+    /// Opens a program, file, folder or URL.
+    pub fn open_target(&self, target: &str) -> Result<(), String> {
+        use tauri_plugin_opener::OpenerExt;
+        let t = target.trim();
+        if t.is_empty() {
+            return Err("Buka: target belum diisi".into());
+        }
+        let r = if t.starts_with("http://") || t.starts_with("https://") || t.contains("://") {
+            self.app.opener().open_url(t, None::<&str>)
+        } else {
+            self.app.opener().open_path(t, None::<&str>)
+        };
+        r.map_err(|e| format!("Gagal membuka {t}: {e}"))
     }
 
     // ---- adb ------------------------------------------------------------------------------
@@ -608,5 +705,27 @@ impl Core {
             }
             tokio::time::sleep(Duration::from_millis(2500)).await;
         }
+    }
+}
+
+/// Windows deck actions (blocking: Core Audio / SendInput).
+fn run_windows(a: &Value) -> Result<(), String> {
+    let ty = a.get("type").and_then(Value::as_str).unwrap_or("");
+    let f = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let value = a.get("value").and_then(Value::as_f64).unwrap_or(0.0);
+    let on = match a.get("mode").and_then(Value::as_str) {
+        Some("on") => Some(true),
+        Some("off") => Some(false),
+        _ => None,
+    };
+    match ty {
+        "sysVolume" => winsys::change_volume(Dev::Speaker, &f("op"), value).map(|_| ()),
+        "sysMute" => winsys::set_mute(Dev::Speaker, on).map(|_| ()),
+        "micMute" => winsys::set_mute(Dev::Mic, on).map(|_| ()),
+        "appVolume" => winsys::app_volume(&f("app"), &f("op"), value).map(|_| ()),
+        "appMute" => winsys::app_mute(&f("app"), on).map(|_| ()),
+        "media" => winsys::media_key(&f("key")),
+        "keys" => winsys::send_keys(&f("keys")),
+        _ => Ok(()),
     }
 }

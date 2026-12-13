@@ -112,6 +112,7 @@
   let ws = null, lib = { banks: [], sounds: [] }, bankId = localStorage.getItem('sbs_bank') || '';
   let playing = new Map(); // id -> {pos, dur, loop, at}
   let retry = 0, masterDragging = false;
+  let sys = {}, discord = {};
   let obs = null, obsShape = '', ssOpen = false, view = localStorage.getItem('sbs_view') || 'deck';
   let deck = { pages: [] }, deckPageId = localStorage.getItem('sbs_dpage') || '';
 
@@ -134,6 +135,8 @@
       else if (m.t === 'master') setMaster(m.v);
       else if (m.t === 'obs') { obs = m; renderObs(); deckState(); }
       else if (m.t === 'deck') { deck = m; renderDeck(); }
+      else if (m.t === 'sys') { sys = m; deckState(); }
+      else if (m.t === 'discord') { discord = m; deckState(); }
       else if (m.t === 'toast') toast(m.msg);
       else if (m.t === 'playing') {
         const now = performance.now(); playing = new Map();
@@ -310,7 +313,7 @@
     box.append(h('div', { class: 'ostats' }, statsText(o)));
   }
   // ---- Deck ----------------------------------------------------------------
-  function dctx() { return { sounds: lib.sounds, pages: deck.pages, obs, playing: new Set(playing.keys()) }; }
+  function dctx() { return { sounds: lib.sounds, pages: deck.pages, obs, sys, discord, playing: new Set(playing.keys()) }; }
   function curPage() { return deck.pages.find((p) => p.id === deckPageId) || deck.pages[0]; }
   function renderDeck() {
     if (view !== 'deck') return;

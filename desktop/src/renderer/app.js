@@ -525,6 +525,10 @@ function fillSettings(force) {
   set('#stPin', st.pin);
   set('#stStopHotkey', st.stopAllHotkey);
   set('#stObsEnabled', st.obs.enabled, 'checked');
+  set('#stDcEnabled', st.discord.enabled, 'checked');
+  set('#stDcId', st.discord.clientId);
+  set('#stDcSecret', st.discord.clientSecret);
+  set('#stDcWebhook', st.discord.webhook);
   set('#stObsUrl', st.obs.url);
   set('#stObsPass', st.obs.password);
 
@@ -583,6 +587,17 @@ function fillStatusSettings() {
   const obsTxt = { off: 'Tidak aktif', connecting: 'Menghubungkan…', connected: `✔ Terhubung · ${obs.scenes.length} scene`, error: '✖ ' + obs.error };
   $('#stObsStatus').textContent = obsTxt[obs.state] || obs.state;
   $('#stObsStatus').className = 'tiny ' + (obs.state === 'error' ? 'warn' : 'muted');
+
+  const dc = state.status.discord || { state: 'off' };
+  const dcTxt = {
+    off: st.discord.enabled ? 'Menunggu…' : 'Tidak aktif', connecting: 'Menghubungkan ke aplikasi Discord…',
+    needAuth: 'Tersambung ke Discord, tinggal klik Izinkan', authorizing: 'Setujui di jendela Discord…',
+    connected: '✔ Terhubung sebagai ' + dc.user, error: '✖ ' + dc.error,
+  };
+  $('#stDcStatus').textContent = (dcTxt[dc.state] || dc.state) + (dc.state === 'needAuth' && dc.error ? ' (' + dc.error + ')' : '');
+  $('#stDcStatus').className = 'tiny ' + (dc.state === 'error' ? 'warn' : 'muted');
+  $('#stDcAuth').disabled = !st.discord.enabled || !['needAuth', 'connected'].includes(dc.state);
+  $('#stDcAuth').textContent = dc.state === 'connected' ? '🔑 Izinkan ulang' : '🔑 Izinkan di Discord';
 }
 
 function setupSettings() {
@@ -610,6 +625,19 @@ function setupSettings() {
   attachHotkeyCapture($('#stStopHotkey'), (accel) => save({ stopAllHotkey: accel }));
   $('#stStopHotkeyClear').addEventListener('click', () => save({ stopAllHotkey: '' }));
   $('#stObsEnabled').addEventListener('change', (e) => save({ obs: { enabled: e.target.checked } }));
+  $('#stDcEnabled').addEventListener('change', (e) => save({ discord: { enabled: e.target.checked } }));
+  $('#stDcId').addEventListener('change', (e) => save({ discord: { clientId: e.target.value.trim() } }));
+  $('#stDcSecret').addEventListener('change', (e) => save({ discord: { clientSecret: e.target.value.trim() } }));
+  $('#stDcWebhook').addEventListener('change', (e) => save({ discord: { webhook: e.target.value.trim() } }));
+  $('#stDcAuth').addEventListener('click', async () => {
+    $('#stDcAuth').disabled = true;
+    try {
+      await sb.discordAuthorize();
+    } catch (err) {
+      toast(String(err), true);
+    }
+    fillSettings(false);
+  });
   $('#stObsUrl').addEventListener('change', (e) => save({ obs: { url: e.target.value.trim() } }));
   $('#stObsPass').addEventListener('change', (e) => save({ obs: { password: e.target.value } }));
   $('#stObsText').addEventListener('change', (e) => save({ obs: { nowPlayingSource: e.target.value } }));
@@ -647,6 +675,12 @@ async function renderStatus() {
   const obsMap = { off: ['', 'OBS: mati'], connecting: ['warn', 'OBS: menghubungkan'], connected: ['ok', 'OBS: terhubung'], error: ['err', 'OBS: gagal'] };
   const [oc, ol] = obsMap[obs.state] || ['', 'OBS'];
   chip('#chipObs', oc, ol);
+
+  const dc = state.status.discord || { state: 'off' };
+  const dcMap = { off: ['', 'Discord'], connecting: ['warn', 'Discord…'], needAuth: ['warn', 'Discord: izin?'], authorizing: ['warn', 'Discord: izin?'], connected: ['ok', 'Discord'], error: ['err', 'Discord'] };
+  const [dcc, dcl] = dcMap[dc.state] || ['', 'Discord'];
+  chip('#chipDiscord', dcc, dcl);
+  $('#chipDiscord').classList.toggle('hidden', dc.state === 'off');
 
   $('#ccAddr').textContent = `${server.host}:${server.port}`;
   $('#cmAddr').textContent = `${server.host}:${server.port}`;
@@ -732,6 +766,7 @@ async function main() {
   sb.onStatus((st) => {
     state.status = st;
     renderStatus();
+    if (!$('#settingsModal').classList.contains('hidden')) fillSettings(false);
   });
   sb.onToast((msg) => toast(msg));
   sb.onHotkeys(({ failed }) => {
@@ -762,6 +797,13 @@ async function main() {
   $('#openSettings').addEventListener('click', openSettings);
   $('#chipUsb').addEventListener('click', openSettings);
   $('#chipObs').addEventListener('click', openSettings);
+  $('#chipDiscord').addEventListener('click', openSettings);
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[data-url]');
+    if (!link) return;
+    e.preventDefault();
+    sb.openUrl(link.dataset.url);
+  });
   $('#chipRemote').addEventListener('click', () => openModal('#connectModal'));
   $('#connectCard').addEventListener('click', () => openModal('#connectModal'));
   $('#cmUrl').addEventListener('click', (e) => {

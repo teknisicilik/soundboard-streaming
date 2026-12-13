@@ -19,12 +19,29 @@
     source: { label: 'Tampil / sembunyi source', icon: '👁️', obs: true, toggle: true },
     delay: { label: 'Tunggu (jeda waktu)', icon: '⏱️' },
     page: { label: 'Buka halaman deck', icon: '📁' },
+    sysVolume: { label: 'Volume Windows', icon: '🔉', sys: true },
+    sysMute: { label: 'Mute speaker Windows', icon: '🔇', sys: true, toggle: true },
+    micMute: { label: 'Mute mic Windows', icon: '🎤', sys: true, toggle: true },
+    appVolume: { label: 'Volume aplikasi', icon: '🎚️', sys: true },
+    appMute: { label: 'Mute aplikasi', icon: '🔕', sys: true, toggle: true },
+    media: { label: 'Tombol media (play/next)', icon: '⏯️', sys: true },
+    keys: { label: 'Tekan kombinasi tombol', icon: '⌨️', sys: true },
+    open: { label: 'Buka aplikasi / file / link', icon: '🚀', sys: true },
+    discordMute: { label: 'Discord: mute mic', icon: '🎙️', discord: true, toggle: true },
+    discordDeafen: { label: 'Discord: deafen', icon: '🎧', discord: true, toggle: true },
+    discordVolume: { label: 'Discord: volume', icon: '🔊', discord: true },
+    discordVoice: { label: 'Discord: masuk / keluar voice', icon: '📞', discord: true },
+    discordMsg: { label: 'Discord: kirim pesan (webhook)', icon: '💬', discord: true },
   };
+  const MEDIA = { playPause: '⏯️ Play / pause', next: '⏭️ Berikutnya', prev: '⏮️ Sebelumnya', stop: '⏹️ Stop' };
+  const VOL_OPS = { set: 'Atur ke', up: 'Naikkan', down: 'Turunkan' };
   const ORDER = Object.keys(TYPES);
 
   function modeLabels(type) {
     if (type === 'mute') return { toggle: 'Toggle', on: 'Mute', off: 'Unmute' };
     if (type === 'source') return { toggle: 'Toggle', on: 'Tampilkan', off: 'Sembunyikan' };
+    if (type === 'discordDeafen') return { toggle: 'Toggle', on: 'Deafen', off: 'Undeafen' };
+    if (['sysMute', 'micMute', 'appMute', 'discordMute'].includes(type)) return { toggle: 'Toggle', on: 'Mute', off: 'Unmute' };
     return { toggle: 'Toggle', on: 'Mulai / nyalakan', off: 'Stop / matikan' };
   }
 
@@ -57,6 +74,19 @@
       case 'mute': return `${t.icon} Mute: ${a.input || '?'}${mode}`;
       case 'source': return `${t.icon} Source: ${a.source || '?'}${a.scene ? ' @ ' + a.scene : ''}${mode}`;
       case 'delay': return `${t.icon} Tunggu ${a.ms || 0} ms`;
+      case 'sysVolume':
+      case 'appVolume':
+      case 'discordVolume': {
+        const who = a.type === 'appVolume' ? ` ${a.app || '?'}` : a.type === 'discordVolume' ? (a.target === 'output' ? ' suara orang' : ' mic') : '';
+        const v = a.op === 'up' ? '+' + a.value : a.op === 'down' ? '−' + a.value : a.value;
+        return `${t.icon} ${t.label}${who}: ${v}${a.op === 'set' || !a.op ? '%' : ''}`;
+      }
+      case 'appMute': return `${t.icon} Mute ${a.app || '?'}${mode}`;
+      case 'media': return `${MEDIA[a.key] || MEDIA.playPause}`;
+      case 'keys': return `${t.icon} Tekan ${a.keys || '?'}`;
+      case 'open': return `${t.icon} Buka ${a.target || '?'}`;
+      case 'discordVoice': return `${t.icon} ${a.channel ? 'Masuk ' + (a.name || 'voice') : 'Keluar dari voice'}`;
+      case 'discordMsg': return `${t.icon} Discord: "${(a.text || '').slice(0, 40)}"`;
       case 'page': {
         const p = pageOf(ctx, a.page);
         return `${t.icon} Halaman: ${p ? p.name : '?'}`;
@@ -83,6 +113,18 @@
       case 'stream': return 'Stream';
       case 'record': return 'Rekam';
       case 'replaySave': return 'Simpan replay';
+      case 'sysVolume': return a.op === 'up' ? 'Vol +' : a.op === 'down' ? 'Vol −' : 'Vol ' + a.value + '%';
+      case 'sysMute': return 'Speaker';
+      case 'micMute': return 'Mic';
+      case 'appVolume': case 'appMute': return a.app || 'Aplikasi';
+      case 'media': return (MEDIA[a.key] || MEDIA.playPause).slice(3);
+      case 'keys': return a.keys || 'Tombol';
+      case 'open': return (a.target || 'Buka').replace(/^https?:\/\//, '').split(/[\\/]/).filter(Boolean).pop() || 'Buka';
+      case 'discordMute': return 'Mic Discord';
+      case 'discordDeafen': return 'Deafen';
+      case 'discordVolume': return a.target === 'output' ? 'Suara Discord' : 'Mic Discord';
+      case 'discordVoice': return a.channel ? (a.name || 'Voice') : 'Keluar voice';
+      case 'discordMsg': return 'Pesan';
       default: return TYPES[a.type] ? TYPES[a.type].label : a.type;
     }
   }
@@ -95,12 +137,17 @@
       const s = soundOf(ctx, a.id);
       if (s && s.emoji) return s.emoji;
     }
+    if (a.type === 'media') return (MEDIA[a.key] || MEDIA.playPause).slice(0, 2);
+    if (a.type === 'sysVolume') return a.op === 'up' ? '🔊' : a.op === 'down' ? '🔉' : '🔈';
     return (TYPES[a.type] || {}).icon || '🔘';
   }
 
   /** How the button lights up: {cls, badge}. */
   function state(btn, ctx) {
     const o = ctx.obs;
+    const sys = ctx.sys || {};
+    const dc = ctx.discord || {};
+    const dcOn = dc.state === 'connected';
     const connected = !!(o && o.state === 'connected');
     const playing = ctx.playing || new Set();
     for (const a of btn.actions || []) {
@@ -146,6 +193,31 @@
           if (!it) return { cls: '', badge: '' };
           return it.enabled ? { cls: '', badge: '' } : { cls: 'dim', badge: 'TERSEMBUNYI' };
         }
+        case 'sysMute':
+          if (sys.volume == null) continue;
+          return sys.muted ? { cls: 'live', badge: 'MUTE' } : { cls: '', badge: sys.volume + '%' };
+        case 'sysVolume':
+          if (sys.volume == null) continue;
+          return sys.muted ? { cls: 'dim', badge: 'MUTE' } : { cls: '', badge: sys.volume + '%' };
+        case 'micMute':
+          if (sys.micVolume == null) return { cls: 'dim', badge: 'tidak ada mic' };
+          return sys.micMuted ? { cls: 'live', badge: 'MIC MUTE' } : { cls: 'green', badge: 'MIC ON' };
+        case 'discordMute':
+          if (!dcOn) return { cls: 'nobs', badge: 'Discord off' };
+          return dc.mute || dc.deaf ? { cls: 'live', badge: 'MUTE' } : { cls: 'green', badge: 'ON' };
+        case 'discordDeafen':
+          if (!dcOn) return { cls: 'nobs', badge: 'Discord off' };
+          return dc.deaf ? { cls: 'live', badge: 'DEAFEN' } : { cls: '', badge: '' };
+        case 'discordVolume':
+          if (!dcOn) return { cls: 'nobs', badge: 'Discord off' };
+          return { cls: '', badge: Math.round(a.target === 'output' ? dc.outputVolume : dc.inputVolume) + '%' };
+        case 'discordVoice':
+          if (!dcOn) return { cls: 'nobs', badge: 'Discord off' };
+          if (!a.channel) return dc.channel ? { cls: '', badge: '' } : { cls: 'dim', badge: '' };
+          return dc.channel && dc.channel.id === a.channel ? { cls: 'green', badge: 'DI VOICE' } : { cls: '', badge: '' };
+        case 'discordMsg':
+          if (dc.webhook === false) return { cls: 'nobs', badge: 'webhook?' };
+          continue;
         default:
           continue;
       }
@@ -198,5 +270,5 @@
     node.querySelector('.dk-label').textContent = label(btn, ctx);
   }
 
-  global.SBDeck = { TYPES, ORDER, modeLabels, describe, label, emoji, state, needsConfirm, pageJump, render, update };
+  global.SBDeck = { TYPES, ORDER, MEDIA, VOL_OPS, modeLabels, describe, label, emoji, state, needsConfirm, pageJump, render, update };
 })(typeof window !== 'undefined' ? window : globalThis);
