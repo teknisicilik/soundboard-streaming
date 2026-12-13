@@ -1,0 +1,42 @@
+[package]
+name = "soundboard-streaming"
+version = "2.0.0"
+description = "Soundboard untuk streaming di Windows, dikendalikan dari Android lewat WiFi atau USB."
+authors = ["Teknisi Cilik"]
+license = "MIT"
+edition = "2021"
+build = "build.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+axum = { version = "0.8.9", features = ["ws"] }
+base64 = "0.23.1"
+futures-util = "0.3.34"
+gethostname = "1.1.0"
+http-body-util = "0.1.5"
+local-ip-address = "0.6.15"
+qrcode = "0.15.0"
+rand = "0.10.5"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+socket2 = "0.6.7"
+tauri = { version = "2.13.1", features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-single-instance = "2.5.5"
+tokio = { version = "1.54.2", features = ["full"] }
+tokio-tungstenite = "0.30.0"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+panic = "abort"

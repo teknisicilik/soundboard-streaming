@@ -1,81 +1,24 @@
 {
   "name": "soundboard-streaming",
   "productName": "Soundboard Streaming",
-  "version": "1.2.0",
+  "version": "2.0.0",
+  "private": true,
   "description": "Soundboard untuk streaming di Windows, dikendalikan dari Android lewat WiFi atau USB.",
-  "main": "src/main/main.js",
   "author": "Teknisi Cilik",
   "license": "MIT",
   "scripts": {
-    "start": "electron .",
+    "start": "tauri dev",
+    "dev": "tauri dev",
+    "build": "node scripts/copy-adb.js && tauri build",
+    "build:exe": "node scripts/copy-adb.js && tauri build --no-bundle",
+    "prepare_adb": "node scripts/copy-adb.js",
+    "test": "cd src-tauri && cargo test",
+    "test:e2e": "node test/e2e-test.js",
     "test:protocol": "node test/protocol-test.js",
-    "test:obs": "node test/obs-test.js",
-    "test:deck": "node test/deck-test.js",
-    "mock:obs": "node test/mock-obs.js",
-    "dist": "node scripts/copy-adb.js && electron-builder --win portable",
-    "dist:all": "node scripts/copy-adb.js && electron-builder --win nsis portable",
-    "prepare_adb": "node scripts/copy-adb.js"
-  },
-  "dependencies": {
-    "qrcode": "^1.5.4",
-    "ws": "^8.23.2"
+    "mock:obs": "node test/mock-obs.js"
   },
   "devDependencies": {
-    "electron": "^45.7.0",
-    "electron-builder": "^26.18.0"
-  },
-  "build": {
-    "appId": "com.teknisicilik.soundboard",
-    "productName": "Soundboard Streaming",
-    "artifactName": "SoundboardStreaming-${version}-${arch}.${ext}",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "src/**/*",
-      "assets/**/*",
-      "package.json"
-    ],
-    "extraResources": [
-      {
-        "from": "vendor/adb",
-        "to": "adb"
-      },
-      {
-        "from": "../samples",
-        "to": "samples"
-      }
-    ],
-    "win": {
-      "icon": "assets/icon.ico",
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "shortcutName": "Soundboard Streaming",
-      "artifactName": "SoundboardStreaming-${version}-Setup.${ext}"
-    },
-    "portable": {
-      "artifactName": "SoundboardStreaming-${version}-portable.${ext}"
-    },
-    "electronLanguages": [
-      "en-US",
-      "id"
-    ]
+    "@tauri-apps/cli": "^2.13.1",
+    "ws": "^8.23.2"
   }
 }

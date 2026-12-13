@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: data:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: data:;" />
   <title>Soundboard Streaming</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="../web/deck.css" />
@@ -10,7 +10,7 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <img src="../../assets/icon.png" alt="" />
+      <img src="../web/icon.png" alt="" />
       <div>
         <strong>Soundboard Streaming</strong>
         <span id="version" class="muted"></span>
@@ -345,6 +345,7 @@
 
   <div id="toasts" class="toasts"></div>
 
+  <script src="tauri-bridge.js"></script>
   <script src="audio.js"></script>
   <script src="app.js"></script>
   <script src="obs-panel.js"></script>

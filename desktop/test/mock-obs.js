@@ -117,7 +117,12 @@ function createMockObs({ port = 4475, password = 'test123' } = {}) {
         emit('InputVolumeChanged', { inputName: data.inputName, inputVolumeMul: i.vol }, 8);
         return {};
       }
-      case 'SetInputSettings': return {};
+      case 'SetInputSettings': {
+        const i = state.inputs[data.inputName];
+        need(i, 'No source was found');
+        i.settings = { ...(i.settings || {}), ...(data.inputSettings || {}) };
+        return {};
+      }
       case 'GetSceneItemList': {
         const list = state.items[data.sceneName];
         need(list, 'No source was found');

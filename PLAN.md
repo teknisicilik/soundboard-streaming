@@ -68,3 +68,13 @@ Status: `[x]` selesai · `[ ]` belum
 - [x] Tes: `npm run test:deck` + protokol end-to-end
 - [x] README
 - [x] Rilis v1.2.0 (portable EXE)
+
+## 7. v2.0.0 — Tulis ulang desktop dengan Tauri + Rust (branch `tauri-rewrite`, belum di-push)
+- [x] Toolchain: Rust stable (MSVC) + Tauri CLI 2 via npm
+- [x] Backend Electron → Rust (`desktop/src-tauri`): store library.json (format sama, data lama terbaca), server HTTP+WS+UDP (axum), klien OBS v5, adb USB, deck runner, hotkey global, tray, single instance
+- [x] Frontend tetap (renderer + web remote); `preload.js` diganti `tauri-bridge.js`; import drag & drop kirim bytes (WebView tidak memberi path)
+- [x] Contoh sound + adb di-embed ke EXE → satu EXE portable; data: installer = %APPDATA%, portable = `SoundboardData` di sebelah EXE
+- [x] Izin mic/output otomatis (WebView2), autoplay tanpa gesture, tanpa throttling saat di tray
+- [x] Tes: unit test Rust + `npm run test:e2e` (EXE asli + OBS tiruan + test:protocol)
+- [ ] Uji manual di PC streaming sungguhan (OBS asli, HP Android via WiFi & USB, VB-Cable)
+- [ ] Rilis v2.0.0

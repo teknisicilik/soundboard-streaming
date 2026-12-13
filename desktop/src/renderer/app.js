@@ -160,7 +160,7 @@ function renderBanks() {
       li.classList.remove('drop');
       const id = e.dataTransfer.getData('text/sb-sound');
       if (id) return sb.mutate('updateSound', id, { bankId: b.id });
-      await importFiles(e.dataTransfer.files, b.id);
+      await importFiles(e.dataTransfer, b.id);
     });
     ul.append(li);
   }
@@ -319,11 +319,12 @@ function animate() {
 
 // ---------------------------------------------------------------------------
 // import
-async function importFiles(fileList, bankId) {
-  const paths = [...fileList].map((f) => sb.pathForFile(f)).filter(Boolean);
-  if (!paths.length) return;
-  const res = await sb.importPaths(paths, bankId || currentBank().id);
-  reportImport(res);
+// Called straight from a drop handler: the files are captured before the first await.
+async function importFiles(dataTransfer, bankId) {
+  const dropped = sb.captureDrop(dataTransfer);
+  const target = bankId || currentBank().id;
+  const res = await sb.importDropped(dropped, target);
+  if (res.imported.length || res.errors.length) reportImport(res);
 }
 
 function reportImport(res) {
@@ -360,7 +361,7 @@ function setupDrop() {
     $('#dropOverlay').classList.add('hidden');
     const id = e.dataTransfer.getData('text/sb-sound');
     if (id) return sb.mutate('moveSound', id, null);
-    await importFiles(e.dataTransfer.files);
+    await importFiles(e.dataTransfer);
   });
   // Don't let a stray drop navigate the window.
   window.addEventListener('dragover', (e) => e.preventDefault());

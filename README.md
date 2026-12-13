@@ -289,27 +289,31 @@ Data aplikasi (library + file sound) tersimpan di folder `SoundboardData` di seb
 
 ```
 soundboard/
-├─ desktop/          Electron app (Windows)
-│  ├─ src/main/      main process: library, server HTTP+WebSocket, discovery UDP, adb, OBS
-│  ├─ src/renderer/  UI + engine audio (Web Audio, dual output via setSinkId)
-│  ├─ src/web/       web remote (disajikan oleh server)
-│  └─ test/          tes protokol end-to-end, tes OBS + server OBS tiruan
+├─ desktop/          App PC (Windows) — Tauri 2 + Rust
+│  ├─ src-tauri/     Rust: library, server HTTP+WebSocket, discovery UDP, adb, OBS, deck, hotkey, tray
+│  ├─ src/renderer/  UI + engine audio (Web Audio, dual output via setSinkId); tauri-bridge.js = window.sb
+│  ├─ src/web/       web remote (di-embed ke EXE, disajikan oleh server)
+│  └─ test/          tes end-to-end (EXE asli + server OBS tiruan) dan tes protokol
 ├─ android/          App remote (Kotlin + Jetpack Compose, OkHttp, ZXing)
-├─ samples/          Contoh sound + samples.json (bank, emoji, mode)
+├─ samples/          Contoh sound + samples.json (bank, emoji, mode) — di-embed ke EXE
 └─ tools/            Generator ikon & contoh sound (Python)
 ```
 
-**Desktop**
+**Desktop** (Node 20+, Rust stable + MSVC Build Tools, WebView2 — sudah ada di Windows 10/11)
 ```bash
 cd desktop
 npm install
-npm start                 # jalankan
+npm start                 # jalankan versi dev (tauri dev)
+npm test                  # unit test Rust (store, hotkey, adb, OBS)
+npm run test:e2e          # setelah `cargo build` di src-tauri: jalankan EXE tersembunyi (port 4490) melawan
+                          # OBS tiruan, uji OBS, scene sound, deck, engine audio + seluruh test:protocol
 npm run test:protocol     # (app harus berjalan) tes discovery, PIN, upload, play/stop, OBS
-npm run test:obs          # tes kontrol OBS terhadap server OBS tiruan (tanpa OBS asli)
-npm run test:deck         # tes penyimpanan deck + eksekusi aksi (pakai OBS tiruan)
 npm run mock:obs          # jalankan OBS tiruan di ws://127.0.0.1:4475 (password test123)
-npm run dist              # build portable ke desktop/dist (dist:all = + installer)
+npm run build             # salin adb dari Android SDK, build EXE + installer NSIS
 ```
+Hasil build: `src-tauri/target/release/SoundboardStreaming.exe` (portable, satu file: contoh sound dan adb sudah di dalamnya)
+dan `src-tauri/target/release/bundle/nsis/*-setup.exe` (installer). Dev aid: `SBS_USERDATA=<folder>` menjalankan
+instance terpisah, `SBS_EVAL=<js>` (build debug) menjalankan skrip di jendela setelah dimuat.
 
 **Android** (JDK 17+, Android SDK 37)
 ```bash
