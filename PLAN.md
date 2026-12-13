@@ -78,6 +78,6 @@ Status: `[x]` selesai · `[ ]` belum
 - [x] Tes: unit test Rust + `npm run test:e2e` (EXE asli + OBS tiruan + test:protocol)
 - [x] Integrasi Windows: volume/mute speaker & mic, volume/mute per aplikasi, tombol media, kirim kombinasi tombol, buka app/file/link (aksi deck + lampu)
 - [x] Integrasi Discord: RPC lokal (mute, deafen, volume, voice channel, lampu live) + pesan webhook; pengaturan Client ID/Secret + tombol Izinkan
-- [ ] Uji Discord dengan aplikasi Discord milik user (Authorize → mute/deafen/voice di server Teknisi Cilik)
+- [x] Uji Discord dengan aplikasi Discord milik user (Authorize, mute & deafen lewat tombol deck)
 - [ ] Uji manual di PC streaming sungguhan (OBS asli, HP Android via WiFi & USB, VB-Cable)
-- [ ] Rilis v2.0.0
+- [x] Rilis v2.0.0 (portable EXE + installer) — https://github.com/teknisicilik/soundboard-streaming/releases/tag/v2.0.0

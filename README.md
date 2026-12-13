@@ -97,6 +97,7 @@ Buka halaman [**Releases**](../../releases/latest), lalu download:
 | File | Untuk |
 |---|---|
 | `SoundboardStreaming-x.y.z-portable.exe` | Aplikasi PC (Windows 10/11), tanpa install. Data disimpan di folder `SoundboardData` di sebelah file exe |
+| `SoundboardStreaming-x.y.z-setup.exe` | Sama, tapi lewat installer (shortcut Start Menu, bisa di-uninstall). Data disimpan di `%APPDATA%\Soundboard Streaming` |
 | `SoundboardRemote-1.0.0.apk` | App remote Android 8.0+ (opsional, ada di [rilis v1.0.0](../../releases/tag/v1.0.0)). Tanpa app pun bisa: pakai web remote |
 
 **Jalankan di PC:** taruh `portable.exe` di folder sendiri (misalnya `D:\Soundboard\`), lalu jalankan. Folder `SoundboardData` akan dibuat di sebelahnya. Untuk update, cukup ganti file exe-nya, data tetap aman. Karena aplikasinya belum ditandatangani sertifikat, Windows SmartScreen mungkin menampilkan peringatan. Klik **More info → Run anyway**.
