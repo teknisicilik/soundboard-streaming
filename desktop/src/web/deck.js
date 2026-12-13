@@ -84,7 +84,7 @@
       case 'appMute': return `${t.icon} Mute ${a.app || '?'}${mode}`;
       case 'media': return `${MEDIA[a.key] || MEDIA.playPause}`;
       case 'keys': return `${t.icon} Tekan ${a.keys || '?'}`;
-      case 'open': return `${t.icon} Buka ${a.target || '?'}`;
+      case 'open': return `${t.icon} Buka ${a.name || a.target || '?'}`;
       case 'discordVoice': return `${t.icon} ${a.channel ? 'Masuk ' + (a.name || 'voice') : 'Keluar dari voice'}`;
       case 'discordMsg': return `${t.icon} Discord: "${(a.text || '').slice(0, 40)}"`;
       case 'page': {
@@ -119,7 +119,7 @@
       case 'appVolume': case 'appMute': return a.app || 'Aplikasi';
       case 'media': return (MEDIA[a.key] || MEDIA.playPause).slice(3);
       case 'keys': return a.keys || 'Tombol';
-      case 'open': return (a.target || 'Buka').replace(/^https?:\/\//, '').split(/[\\/]/).filter(Boolean).pop() || 'Buka';
+      case 'open': return a.name || (a.target || 'Buka').replace(/^https?:\/\//, '').split(/[\\/]/).filter(Boolean).pop() || 'Buka';
       case 'discordMute': return 'Mic Discord';
       case 'discordDeafen': return 'Deafen';
       case 'discordVolume': return a.target === 'output' ? 'Suara Discord' : 'Mic Discord';

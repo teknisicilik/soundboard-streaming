@@ -342,6 +342,7 @@ pub fn clean_action(a: &Value) -> Option<Value> {
         }
         "open" => {
             out.insert("target".into(), s("target", 500));
+            out.insert("name".into(), s("name", 120));
         }
         "discordVoice" => {
             out.insert("channel".into(), s("channel", 40));

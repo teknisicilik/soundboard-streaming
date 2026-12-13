@@ -220,7 +220,7 @@ Deck adalah halaman berisi tombol besar yang bisa kamu isi bebas, mirip Stream D
 | 🎚️ Volume aplikasi · 🔕 Mute aplikasi | Per aplikasi yang sedang memutar suara (mis. `chrome`, `Spotify`), seperti di Volume Mixer |
 | ⏯️ Tombol media | Play/pause, berikutnya, sebelumnya, stop (Spotify, YouTube, dll.) |
 | ⌨️ Tekan kombinasi tombol | Mengirim mis. `Ctrl+Shift+M` ke aplikasi yang sedang aktif |
-| 🚀 Buka aplikasi / file / link | Path `.exe`, file, folder, atau `https://…` |
+| 🚀 Buka aplikasi / file / link | Pilih aplikasi dari daftar Start Menu, klik 📄 untuk memilih file/program atau 📁 untuk folder, atau ketik `https://…` |
 | 🎙️ Discord: mute · 🎧 deafen | Mode *Toggle / Mute / Unmute* di aplikasi Discord PC ([perlu disambungkan](#integrasi-discord)) |
 | 🔊 Discord: volume | Volume mic (0–100) atau suara orang lain (0–200) |
 | 📞 Discord: masuk/keluar voice | Pilih voice channel dari server kamu, atau keluar dari voice |

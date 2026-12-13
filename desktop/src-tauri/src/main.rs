@@ -290,6 +290,36 @@ async fn discord_channels(core: Ctx<'_>) -> Result<Vec<Value>, String> {
 }
 
 #[tauri::command]
+async fn win_start_apps() -> Result<Vec<Value>, String> {
+    let list = tauri::async_runtime::spawn_blocking(winsys::start_menu_apps).await.map_err(|e| e.to_string())?;
+    Ok(list.into_iter().map(|(name, path)| json!({ "name": name, "path": path })).collect())
+}
+
+/// kind: "file" (programs first) or "folder". Returns the chosen path or null.
+#[tauri::command]
+async fn pick_path(core: Ctx<'_>, kind: String) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut dlg = core.app.dialog().file();
+    if let Some(w) = core.app.get_webview_window("main") {
+        dlg = dlg.set_parent(&w);
+    }
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    if kind == "folder" {
+        dlg.set_title("Pilih folder").pick_folder(move |f| {
+            let _ = tx.send(f);
+        });
+    } else {
+        dlg.set_title("Pilih aplikasi atau file")
+            .add_filter("Aplikasi", &["exe", "lnk", "bat", "cmd", "url"])
+            .add_filter("Semua file", &["*"])
+            .pick_file(move |f| {
+                let _ = tx.send(f);
+            });
+    }
+    Ok(rx.await.ok().flatten().and_then(|f| f.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
 async fn win_audio_apps() -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(winsys::audio_apps).await.map_err(|e| e.to_string())
 }
@@ -481,6 +511,8 @@ fn main() {
             discord_authorize,
             discord_channels,
             win_audio_apps,
+            win_start_apps,
+            pick_path,
         ])
         .build(tauri::generate_context!())
         .expect("gagal memulai Soundboard Streaming");

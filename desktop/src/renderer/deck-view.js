@@ -246,8 +246,11 @@ function fillDeckEditor(force) {
   colors.append(custom);
 
   renderPreview();
-  // Don't rebuild the action rows while the user is typing in one of them.
-  if (force || !$('#dkActions').contains(document.activeElement)) renderActions(btn);
+  // Don't rebuild the action rows while the user is typing in one of them
+  // (a focused ✕ / ↑ / ↓ button must not block the rebuild).
+  const ae = document.activeElement;
+  const typing = ae && $('#dkActions').contains(ae) && ae.matches('input:not([readonly]), textarea');
+  if (force || !typing) renderActions(btn);
 }
 
 function soundSelect(value, onChange) {
@@ -311,6 +314,36 @@ function keysInput(a, onChange) {
   const i = el('input', { value: a.keys || '', readonly: true, placeholder: 'klik lalu tekan kombinasi' });
   attachHotkeyCapture(i, onChange);
   return i;
+}
+
+let startApps = null; // Start Menu apps, loaded once per session
+function openPicker(a, save) {
+  const input = el('input', { value: a.target || '', placeholder: 'atau ketik path / https://…' });
+  input.addEventListener('change', () => { a.target = input.value.trim(); a.name = ''; save(); });
+  const apps = el('select', { title: 'Aplikasi dari Start Menu' }, el('option', { value: '' }, '🚀 Pilih aplikasi…'));
+  const fillApps = (list) => {
+    apps.length = 1;
+    for (const x of list) apps.append(el('option', { value: x.path, selected: x.path === a.target }, x.name));
+  };
+  if (startApps) fillApps(startApps);
+  else sb.winStartApps().then((list) => { startApps = list; fillApps(list); });
+  apps.addEventListener('change', () => {
+    if (!apps.value) return;
+    a.target = apps.value;
+    a.name = apps.selectedOptions[0].textContent;
+    save();
+  });
+  const pick = (kind) => async () => {
+    const r = await sb.pickPath(kind);
+    if (!r) return;
+    a.target = r;
+    a.name = r.split(/[\\/]/).filter(Boolean).pop().replace(/\.(exe|lnk|url|bat|cmd)$/i, '');
+    save();
+  };
+  const small = 'flex:0 0 auto';
+  return [apps, input,
+    el('button', { class: 'ab', type: 'button', style: small, title: 'Pilih file / program (.exe)…', onclick: pick('file') }, '📄'),
+    el('button', { class: 'ab', type: 'button', style: small, title: 'Pilih folder…', onclick: pick('folder') }, '📁')];
 }
 
 function discordChannelSelect(a, onChange) {
@@ -398,7 +431,7 @@ function renderActions(btn) {
         break;
       }
       case 'keys': p.append(keysInput(a, setF('keys'))); break;
-      case 'open': p.append(textInput(a.target, 'C:\\…\\app.exe, folder, atau https://…', setF('target'))); break;
+      case 'open': p.append(...openPicker(a, save)); break;
       case 'discordVoice':
         p.append(discordChannelSelect(a, (id, name) => { a.channel = id; a.name = name; save(); }));
         break;

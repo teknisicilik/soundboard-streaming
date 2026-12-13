@@ -86,6 +86,8 @@
     discordAuthorize: () => invoke('discord_authorize'),
     discordChannels: () => invoke('discord_channels'),
     winAudioApps: () => invoke('win_audio_apps'),
+    winStartApps: () => invoke('win_start_apps'),
+    pickPath: (kind) => invoke('pick_path', { kind }),
     suspendHotkeys: (on) => invoke('hotkeys_suspend', { on: !!on }),
     engineState: (items) => invoke('engine_state', { items }),
     engineStarted: (id) => invoke('engine_started', { id }),

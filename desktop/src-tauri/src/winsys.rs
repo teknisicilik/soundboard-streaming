@@ -193,6 +193,44 @@ pub fn snapshot() -> Value {
     })
 }
 
+// ---- programs -------------------------------------------------------------------
+
+/// Shortcuts in the Start Menu (all users + current user): (name, path), sorted by name.
+pub fn start_menu_apps() -> Vec<(String, String)> {
+    fn walk(dir: &std::path::Path, out: &mut Vec<(String, String)>, depth: u32) {
+        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if depth < 4 {
+                    walk(&p, out, depth + 1);
+                }
+                continue;
+            }
+            let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("").to_lowercase();
+            if ext != "lnk" && ext != "url" {
+                continue;
+            }
+            let name = p.file_stem().and_then(|x| x.to_str()).unwrap_or("").to_string();
+            let low = name.to_lowercase();
+            if name.is_empty() || low.contains("uninstall") || low.starts_with("uninst") {
+                continue;
+            }
+            out.push((name, p.to_string_lossy().into_owned()));
+        }
+    }
+    let mut out = vec![];
+    for var in ["ProgramData", "APPDATA"] {
+        if let Some(base) = std::env::var_os(var) {
+            let dir = std::path::PathBuf::from(base).join(r"Microsoft\Windows\Start Menu\Programs");
+            walk(&dir, &mut out, 0);
+        }
+    }
+    out.sort_by_key(|x| x.0.to_lowercase());
+    out.dedup_by(|a, b| a.0.eq_ignore_ascii_case(&b.0));
+    out
+}
+
 // ---- keyboard ------------------------------------------------------------------
 
 fn key_input(vk: u16, up: bool) -> INPUT {
@@ -331,5 +369,7 @@ mod tests {
             assert!(v <= 100);
         }
         let _ = audio_apps();
+        let apps = start_menu_apps();
+        assert!(apps.iter().all(|(n, p)| !n.is_empty() && (p.ends_with(".lnk") || p.ends_with(".url"))));
     }
 }
