@@ -1,5 +1,5 @@
 'use strict';
-/* global sb, AudioEngine */
+/* global sb */
 
 const $ = (sel) => document.querySelector(sel);
 const PALETTE = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b'];
@@ -15,9 +15,43 @@ const state = {
   lastQr: '',
   lastSettingsKey: '',
   playing: new Set(),
+  playingItems: new Map(), // id -> {pos, dur, loop, at}
 };
 
-let engine;
+// The audio engine runs natively in the Rust process (src-tauri/src/audio.rs).
+const engine = {
+  press: (id) => sb.engineCmd({ t: 'play', id }),
+  release: (id) => sb.engineCmd({ t: 'release', id }),
+  stop: (id, quick) => sb.engineCmd({ t: 'stop', id, quick: !!quick }),
+  stopAll: () => sb.engineCmd({ t: 'stopAll' }),
+  /** Position extrapolated from the last report, for smooth progress bars. */
+  progress(id) {
+    const it = state.playingItems.get(id);
+    if (!it) return null;
+    let pos = it.pos + (performance.now() - it.at) / 1000;
+    pos = it.loop ? pos % it.dur : Math.min(pos, it.dur);
+    return { pos, dur: it.dur, loop: it.loop };
+  },
+};
+
+/** Sounds the native decoder can't read (e.g. Opus): decode here, hand back PCM. */
+async function decodeInWebview(id) {
+  try {
+    const bytes = await sb.readSound(id);
+    const ctx = new OfflineAudioContext(2, 1, 48000);
+    const buf = await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    const l = buf.getChannelData(0);
+    const r = buf.numberOfChannels > 1 ? buf.getChannelData(1) : l;
+    const out = new Float32Array(buf.length * 2);
+    for (let i = 0; i < buf.length; i++) {
+      out[i * 2] = l[i];
+      out[i * 2 + 1] = r[i];
+    }
+    await sb.enginePcm(id, out);
+  } catch (e) {
+    console.warn('decode', id, e);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // helpers
@@ -469,18 +503,14 @@ function setupEditor() {
 // ---------------------------------------------------------------------------
 // settings
 async function loadDevices() {
-  let list = await navigator.mediaDevices.enumerateDevices();
-  if (list.some((d) => !d.label)) {
-    // Labels are only exposed once media permission has been used.
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-      s.getTracks().forEach((t) => t.stop());
-      list = await navigator.mediaDevices.enumerateDevices();
-    } catch { /* no mic: labels may stay generic */ }
+  try {
+    const d = await sb.audioDevices();
+    const map = (list, def) => [{ id: 'default', label: def || 'Default' }, ...list.map((x) => ({ id: x.id, label: x.name || x.id }))];
+    state.devices.out = map(d.outputs, d.defaultOutput);
+    state.devices.in = map(d.inputs, d.defaultInput);
+  } catch (e) {
+    toast('Daftar device audio gagal dibaca: ' + e, true);
   }
-  const fix = (d, i, kind) => ({ id: d.deviceId, label: d.label || `${kind} ${i + 1}` });
-  state.devices.out = list.filter((d) => d.kind === 'audiooutput' && d.deviceId !== 'communications').map((d, i) => fix(d, i, 'Output'));
-  state.devices.in = list.filter((d) => d.kind === 'audioinput' && d.deviceId !== 'communications').map((d, i) => fix(d, i, 'Input'));
 }
 
 function fillDeviceSelect(sel, devices, value, emptyLabel) {
@@ -553,7 +583,7 @@ function fillSettings(force) {
   set('#stObsUrl', st.obs.url);
   set('#stObsPass', st.obs.password);
 
-  const es = engine.status();
+  const es = (state.status && state.status.audio) || { monitor: {}, stream: {}, micError: '' };
   const warns = [];
   if (es.monitor.error) warns.push('Monitor: ' + es.monitor.error);
   if (es.stream.error) warns.push('Stream: ' + es.stream.error);
@@ -736,15 +766,6 @@ async function applyLibrary(lib) {
   state.lib = lib;
   if (!lib.banks.some((b) => b.id === state.bankId)) state.bankId = lib.banks[0].id;
   const st = lib.settings;
-  const key = JSON.stringify([st.monitor, st.stream, st.mic, st.normalize]);
-  if (key !== state.lastSettingsKey) {
-    state.lastSettingsKey = key;
-    await engine.configure(st);
-  } else {
-    engine.settings = st;
-    engine.applyVolumes();
-  }
-  engine.setLibrary(lib.sounds);
   if (document.activeElement !== $('#master')) $('#master').value = st.masterVolume;
   $('#masterVal').textContent = pct(st.masterVolume);
   renderBanks();
@@ -759,25 +780,12 @@ async function main() {
   const init = await sb.init();
   $('#version').textContent = init.version;
 
-  const pending = new Map();
-  const flushAnalyzed = debounce(() => {
-    const patches = [...pending.entries()].map(([id, p]) => ({ id, ...p }));
-    pending.clear();
-    sb.mutate('patchSounds', patches);
-  }, 400);
-
-  engine = new AudioEngine({
-    readSound: (id) => sb.readSound(id),
-    onState: (items) => {
-      sb.engineState(items);
-      onPlayingChange(items);
-    },
-    onStarted: (id) => sb.engineStarted(id),
-    onAnalyzed: (id, patch) => {
-      pending.set(id, patch);
-      flushAnalyzed();
-    },
+  sb.onEngineState((items) => {
+    const now = performance.now();
+    state.playingItems = new Map(items.map((i) => [i.id, { ...i, at: now }]));
+    onPlayingChange(items);
   });
+  sb.onEngineDecode((id) => decodeInWebview(id));
 
   const size = +localStorage.getItem('padSize') || 150;
   document.documentElement.style.setProperty('--pad', size + 'px');
@@ -807,17 +815,10 @@ async function main() {
       $('#stHotkeyWarn').textContent = '';
     }
   });
-  sb.onEngineCmd((cmd) => {
-    if (cmd.t === 'play') engine.press(cmd.id);
-    else if (cmd.t === 'release') engine.release(cmd.id);
-    else if (cmd.t === 'stop') engine.stop(cmd.id);
-    else if (cmd.t === 'stopAll') engine.stopAll();
-  });
 
   $('#master').addEventListener('input', (e) => {
     $('#masterVal').textContent = pct(+e.target.value);
-    engine.settings.masterVolume = +e.target.value;
-    engine.applyVolumes();
+    sb.engineMaster(+e.target.value);
     debouncedMaster(+e.target.value);
   });
   const debouncedMaster = debounce((v) => sb.updateSettings({ masterVolume: v }), 120);

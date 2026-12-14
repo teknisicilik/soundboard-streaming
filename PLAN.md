@@ -93,3 +93,9 @@ Status: `[x]` selesai · `[ ]` belum
 - [x] Deck sebagai perangkat (grid di tengah + bezel, key menyesuaikan jendela, slot kosong)
 - [x] Pemilih aksi untuk slot kosong; warna flat; topbar ringkas; tab halaman/bank
 - [x] Pengaturan dengan navigasi samping; web remote memakai gaya yang sama
+
+## 10. Engine audio native (Rust/WASAPI)
+- [x] Sound diputar oleh proses Soundboard sendiri (bukan msedgewebview2) → tertangkap OBS "Application Audio Capture"
+- [x] Decode symphonia (mp3/wav/ogg/flac/m4a) → 48 kHz stereo di RAM; Opus/webm lewat decoder webview
+- [x] Dual output WASAPI (Monitor + Stream), ikut device default Windows, mic passthrough ke Stream
+- [x] Mode restart/overlap/toggle/loop/hold, trim, fade, normalisasi — sama seperti engine lama

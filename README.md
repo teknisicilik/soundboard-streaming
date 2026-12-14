@@ -318,8 +318,8 @@ Data aplikasi (library + file sound) tersimpan di folder `SoundboardData` di seb
 ```
 soundboard/
 ├─ desktop/          App PC (Windows) — Tauri 2 + Rust
-│  ├─ src-tauri/     Rust: library, server HTTP+WebSocket, discovery UDP, adb, OBS, deck, hotkey, tray
-│  ├─ src/renderer/  UI + engine audio (Web Audio, dual output via setSinkId); tauri-bridge.js = window.sb
+│  ├─ src-tauri/     Rust: library, engine audio native (WASAPI, audio.rs), server HTTP+WebSocket, discovery UDP, adb, OBS, deck, hotkey, tray
+│  ├─ src/renderer/  UI; tauri-bridge.js = window.sb
 │  ├─ src/web/       web remote (di-embed ke EXE, disajikan oleh server)
 │  └─ test/          tes end-to-end (EXE asli + server OBS tiruan) dan tes protokol
 ├─ android/          App remote (Kotlin + Jetpack Compose, OkHttp, ZXing)

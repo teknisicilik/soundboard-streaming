@@ -1,9 +1,10 @@
-// Soundboard Streaming — Tauri shell. The window hosts the UI and the Web Audio
-// engine (src/renderer); everything else (library, remote server, OBS, adb,
+// Soundboard Streaming — Tauri shell. The window hosts the UI (src/renderer);
+// everything else (native audio engine, library, remote server, OBS, adb,
 // hotkeys, tray) runs here in Rust.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod adb;
+mod audio;
 mod core;
 mod discord;
 mod hotkeys;
@@ -12,6 +13,7 @@ mod server;
 mod store;
 mod update;
 mod util;
+mod wasapi;
 mod winsys;
 
 mod embedded {
@@ -352,15 +354,45 @@ async fn hotkeys_suspend(core: Ctx<'_>, on: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Pad clicks, preview and STOP from the window: {t: play|release|stop|stopAll, id}.
 #[tauri::command]
-async fn engine_state(core: Ctx<'_>, items: Value) -> Result<(), String> {
-    core.engine_state(items);
-    Ok(())
+fn engine_cmd(core: Ctx<'_>, cmd: Value) {
+    core.engine(cmd);
 }
 
+/// Master volume while dragging the slider (saved separately, debounced).
 #[tauri::command]
-async fn engine_started(core: Ctx<'_>, id: String) -> Result<(), String> {
-    core.engine_started(&id);
+fn engine_master(core: Ctx<'_>, v: f64) {
+    core.audio.set_master(v.clamp(0.0, 1.5));
+}
+
+/// Output and input devices for the settings.
+#[tauri::command]
+async fn audio_devices() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let def_out = wasapi::default_device(true);
+        let def_in = wasapi::default_device(false);
+        json!({
+            "outputs": wasapi::list(true), "inputs": wasapi::list(false),
+            "defaultOutput": def_out.map(|d| d.name).unwrap_or_default(),
+            "defaultInput": def_in.map(|d| d.name).unwrap_or_default(),
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Fallback decode done by the webview (codecs symphonia lacks): raw body =
+/// interleaved stereo f32 at 48 kHz, header "x-sound-id".
+#[tauri::command]
+fn engine_pcm(core: Ctx<'_>, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let id = request.headers().get("x-sound-id").and_then(|v| v.to_str().ok()).ok_or("id?")?.to_string();
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("body?".into()) };
+    let data: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+    if data.len() < 2 {
+        return Err("audio kosong".into());
+    }
+    core.audio.put_pcm(&id, data);
     Ok(())
 }
 
@@ -534,8 +566,10 @@ fn main() {
             deck_up,
             obs_scene_sound,
             hotkeys_suspend,
-            engine_state,
-            engine_started,
+            engine_cmd,
+            engine_master,
+            audio_devices,
+            engine_pcm,
             discord_authorize,
             discord_channels,
             win_audio_apps,

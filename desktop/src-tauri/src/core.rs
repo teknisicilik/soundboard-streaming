@@ -1,7 +1,8 @@
-// The hub between the library, the desktop UI (audio engine in the webview),
+// The hub between the library, the native audio engine (audio.rs), the desktop UI,
 // the remote server, OBS and adb. Mirrors what main.js did in the Electron app.
 
 use crate::adb::Adb;
+use crate::audio::{self, Engine};
 use crate::discord::{Discord, DiscordEvent};
 use crate::winsys::{self, Dev};
 use crate::hotkeys::parse_accel;
@@ -29,6 +30,7 @@ pub struct Core {
     pub obs: Arc<Obs>,
     pub discord: Arc<Discord>,
     pub adb: Adb,
+    pub audio: Arc<Engine>,
     sys: Mutex<Value>, // speaker / mic state of Windows, for deck lamps
     pub clients: Mutex<HashMap<u64, Client>>,
     pub next_client: AtomicU64,
@@ -55,6 +57,7 @@ impl Core {
             obs,
             discord,
             adb,
+            audio: Engine::new(),
             sys: Mutex::new(json!({})),
             clients: Mutex::new(HashMap::new()),
             next_client: AtomicU64::new(1),
@@ -80,7 +83,34 @@ impl Core {
                 c.on_discord_event(e);
             }
         }));
+        let weak = Arc::downgrade(&core);
+        core.audio.set_handler(Arc::new(move |e| {
+            if let Some(c) = weak.upgrade() {
+                c.on_audio_event(e);
+            }
+        }));
+        {
+            let st = core.store.lock().unwrap();
+            core.audio.set_library(&st.data.sounds, &st.sounds_dir);
+            core.audio.configure(st.settings());
+        }
         core
+    }
+
+    fn on_audio_event(self: &Arc<Self>, e: audio::Event) {
+        match e {
+            audio::Event::State(items) => self.engine_state(items),
+            audio::Event::Started(id) => self.engine_started(&id),
+            audio::Event::Analyzed(id, gain, duration) => {
+                let me = self.clone();
+                // Off the audio thread: saving touches the store and re-sends the library.
+                std::thread::spawn(move || {
+                    me.with_store(|st| st.patch_sounds(&json!([{ "id": id, "gain": gain, "duration": duration }])));
+                });
+            }
+            audio::Event::NeedDecode(id) => self.emit("engine:decode", json!(id)),
+            audio::Event::Status => self.push_status(),
+        }
     }
 
     // ---- plumbing --------------------------------------------------------------
@@ -92,9 +122,16 @@ impl Core {
         self.emit("toast", json!(msg));
     }
 
-    /// Command for the audio engine running in the window.
+    /// Command for the audio engine: {t: play|release|stop|stopAll, id, quick}.
     pub fn engine(&self, cmd: Value) {
-        self.emit("engine:cmd", cmd);
+        let id = cmd.get("id").and_then(Value::as_str).unwrap_or("");
+        match cmd.get("t").and_then(Value::as_str).unwrap_or("") {
+            "play" => self.audio.press(id),
+            "release" => self.audio.release(id),
+            "stop" => self.audio.stop(id, cmd.get("quick").and_then(Value::as_bool).unwrap_or(false)),
+            "stopAll" => self.audio.stop_all(),
+            _ => {}
+        }
     }
 
     pub fn broadcast(&self, v: &Value) {
@@ -136,7 +173,7 @@ impl Core {
     pub fn full_status(&self) -> Value {
         json!({
             "server": self.server_status(), "adb": self.adb.status(), "obs": self.obs.status(),
-            "discord": self.discord.status(),
+            "discord": self.discord.status(), "audio": self.audio.status(),
         })
     }
 
@@ -188,6 +225,18 @@ impl Core {
 
     fn on_changed(self: &Arc<Self>, changes: &[Change]) {
         self.save.notify_one();
+        {
+            let st = self.store.lock().unwrap();
+            if changes.contains(&Change::Library) {
+                self.audio.set_library(&st.data.sounds, &st.sounds_dir);
+            }
+            if changes.contains(&Change::Settings) {
+                self.audio.configure(st.settings());
+            }
+        }
+        if changes.contains(&Change::Settings) {
+            self.push_status(); // output errors / duplicate warning
+        }
         let (lib, remote_lib, deck, master, obs_cfg, discord_cfg) = {
             let st = self.store.lock().unwrap();
             (
@@ -556,6 +605,7 @@ impl Core {
         let items = if items.is_array() { items } else { json!([]) };
         *self.playing.lock().unwrap() = items.clone();
         self.broadcast(&json!({ "t": "playing", "items": items }));
+        self.emit("engine:state", items.clone());
         let text = {
             let st = self.store.lock().unwrap();
             let o = &st.settings().obs;

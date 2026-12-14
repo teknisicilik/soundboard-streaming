@@ -2,7 +2,7 @@
 // End-to-end test of the Tauri app: starts the real EXE (hidden, isolated data
 // folder, port 4490) against the mock OBS server and drives it through the
 // remote protocol, the same way the phone and the web remote do. Covers the
-// OBS client, scene sounds, the deck runner and the audio engine in the window.
+// OBS client, scene sounds, the deck runner and the native audio engine.
 // Then runs test/protocol-test.js against the same instance.
 //
 // Usage: npm run test:e2e   (after `cargo build` in src-tauri)
@@ -210,9 +210,9 @@ async function main() {
     s.send({ t: 'obs', a: 'studio', on: false });
     ok(await until(() => !L().studio), 'studio mode mati');
 
-    // 3. audio engine in the (hidden) window: duration + play
+    // 3. native audio engine: decode (duration) + play
     const decoded = () => (s.last('library') || { sounds: [] }).sounds.some((x) => x.id === 'ding1' && x.duration > 0);
-    ok(await until(decoded, 8000), 'engine audio di jendela tersembunyi mendekode sound (durasi terdeteksi)');
+    ok(await until(decoded, 8000), 'engine audio native mendekode sound (durasi terdeteksi)');
     s.send({ t: 'play', id: 'ding1' });
     const pl = await s.wait((m) => m.t === 'playing' && m.items.some((i) => i.id === 'ding1'));
     ok(!!pl, 'play dari remote → status playing');
