@@ -1,5 +1,5 @@
 'use strict';
-/* global sb */
+/* global sb, SBSort */
 
 const $ = (sel) => document.querySelector(sel);
 const PALETTE = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b'];
@@ -182,7 +182,7 @@ function renderBanks() {
     li.addEventListener('dblclick', () => renameBank(b, li));
     // drop pads onto banks to move them
     li.addEventListener('dragover', (e) => {
-      if (e.dataTransfer.types.includes('text/sb-sound') || e.dataTransfer.types.includes('Files')) {
+      if (e.dataTransfer.types.includes('Files')) {
         e.preventDefault();
         li.classList.add('drop');
       }
@@ -192,8 +192,6 @@ function renderBanks() {
       e.preventDefault();
       e.stopPropagation();
       li.classList.remove('drop');
-      const id = e.dataTransfer.getData('text/sb-sound');
-      if (id) return sb.mutate('updateSound', id, { bankId: b.id });
       await importFiles(e.dataTransfer, b.id);
     });
     ul.append(li);
@@ -251,6 +249,8 @@ function visibleSounds() {
 }
 
 function renderGrid() {
+  // Don't rebuild the grid under a pad that is being dragged.
+  if (SBSort.busy()) { state.deferGrid = true; return; }
   const grid = $('#grid');
   grid.innerHTML = '';
   const list = visibleSounds();
@@ -268,7 +268,6 @@ function padEl(s) {
   const pad = el('div', {
     class: 'pad' + (state.playing.has(s.id) ? ' playing' : ''),
     'data-id': s.id,
-    draggable: 'true',
     title: `${s.name}\nKlik kanan = edit · seret = pindah urutan / bank`,
     style: `--c:${s.color}`,
   },
@@ -281,44 +280,10 @@ function padEl(s) {
   el('button', { class: 'edit', title: 'Edit', onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); openEditor(s.id); } }, '⋯'),
   el('div', { class: 'prog' }));
 
-  pad.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    pad.classList.add('pressed');
-    engine.press(s.id);
-  });
-  const up = () => {
-    if (!pad.classList.contains('pressed')) return;
-    pad.classList.remove('pressed');
-    engine.release(s.id);
-  };
-  pad.addEventListener('pointerup', up);
-  pad.addEventListener('pointerleave', up);
+  // press / drag: see SBSort.attach in main()
   pad.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     openEditor(s.id);
-  });
-
-  pad.addEventListener('dragstart', (e) => {
-    engine.stop(s.id, true);
-    e.dataTransfer.setData('text/sb-sound', s.id);
-    e.dataTransfer.effectAllowed = 'move';
-    pad.classList.add('dragging');
-  });
-  pad.addEventListener('dragend', () => pad.classList.remove('dragging'));
-  pad.addEventListener('dragover', (e) => {
-    if (!e.dataTransfer.types.includes('text/sb-sound')) return;
-    e.preventDefault();
-    e.stopPropagation();
-    pad.classList.add('drop-before');
-  });
-  pad.addEventListener('dragleave', () => pad.classList.remove('drop-before'));
-  pad.addEventListener('drop', (e) => {
-    const id = e.dataTransfer.getData('text/sb-sound');
-    pad.classList.remove('drop-before');
-    if (!id) return;
-    e.preventDefault();
-    e.stopPropagation();
-    sb.mutate('moveSound', id, s.id);
   });
   return pad;
 }
@@ -386,14 +351,12 @@ function setupDrop() {
     if (!depth) $('#dropOverlay').classList.add('hidden');
   });
   content.addEventListener('dragover', (e) => {
-    if (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('text/sb-sound')) e.preventDefault();
+    if (e.dataTransfer.types.includes('Files')) e.preventDefault();
   });
   content.addEventListener('drop', async (e) => {
     e.preventDefault();
     depth = 0;
     $('#dropOverlay').classList.add('hidden');
-    const id = e.dataTransfer.getData('text/sb-sound');
-    if (id) return sb.mutate('moveSound', id, null);
     await importFiles(e.dataTransfer);
   });
   // Don't let a stray drop navigate the window.
@@ -786,6 +749,20 @@ async function main() {
     onPlayingChange(items);
   });
   sb.onEngineDecode((id) => decodeInWebview(id));
+
+  SBSort.attach($('#grid'), {
+    item: '.pad',
+    scroller: $('#grid'),
+    pressClass: 'pressed',
+    holdFires: (n) => (state.lib.sounds.find((x) => x.id === n.dataset.id) || {}).mode === 'hold',
+    onPress: (n) => engine.press(n.dataset.id),
+    onRelease: (n) => engine.release(n.dataset.id),
+    onMove: (id, before) => sb.mutate('moveSound', id, before),
+    targets: () => [...document.querySelectorAll('#banks li')]
+      .filter((li) => state.search || li.dataset.id !== currentBank().id)
+      .map((li) => ({ el: li, onDrop: (id) => { sb.mutate('updateSound', id, { bankId: li.dataset.id }); toast('Sound dipindah ke bank ' + li.querySelector('.bname').textContent); } })),
+    onEnd: () => { if (state.deferGrid) { state.deferGrid = false; renderGrid(); } },
+  });
 
   const size = +localStorage.getItem('padSize') || 150;
   document.documentElement.style.setProperty('--pad', size + 'px');

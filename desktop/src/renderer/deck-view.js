@@ -1,5 +1,5 @@
 'use strict';
-/* global sb, el, toast, $, state, obsUi, openModal, closeModal, attachHotkeyCapture, PALETTE, debounce, SBDeck */
+/* global sb, el, toast, $, state, obsUi, openModal, closeModal, attachHotkeyCapture, PALETTE, debounce, SBDeck, SBSort */
 // Deck view: Stream-Deck-like pages of buttons, each running a list of actions.
 
 const DECK_COLORS = ['#334155', ...PALETTE];
@@ -70,19 +70,6 @@ function renderPages() {
     li.title = `${p.buttons.length} tombol · klik dua kali untuk ganti nama`;
     li.addEventListener('click', () => selectPage(p.id));
     li.addEventListener('dblclick', () => pageMenu(p));
-    li.addEventListener('dragover', (e) => {
-      if (e.dataTransfer.types.includes('text/sb-deck')) {
-        e.preventDefault();
-        li.classList.add('drop');
-      }
-    });
-    li.addEventListener('dragleave', () => li.classList.remove('drop'));
-    li.addEventListener('drop', (e) => {
-      e.preventDefault();
-      li.classList.remove('drop');
-      const id = e.dataTransfer.getData('text/sb-deck');
-      if (id) sb.mutate('moveButton', id, null, p.id);
-    });
     ul.append(li);
   }
 }
@@ -102,6 +89,8 @@ function pageMenu(p) {
 // grid
 function renderDeck() {
   if (!state.lib) return;
+  // Don't rebuild the grid under a key that is being dragged.
+  if (SBSort.busy()) { deckUi.deferRender = true; return; }
   renderPages();
   const page = deckPage();
   if (!page) return;
@@ -116,27 +105,14 @@ function renderDeck() {
   // Fill the rest of the device with empty keys, always leaving at least one
   // free key to add a new button.
   const rows = Math.max(3, Math.ceil((page.buttons.length + 1) / page.cols));
-  for (let i = page.buttons.length; i < rows * page.cols; i++) grid.append(slotEl(page));
+  for (let i = page.buttons.length; i < rows * page.cols; i++) grid.append(slotEl());
   deckUi.rows = rows;
   fitDeck();
 }
 
-function slotEl(page) {
+function slotEl() {
   const s = el('div', { class: 'dk-slot', title: 'Tambah tombol' });
   s.addEventListener('click', () => openPicker());
-  s.addEventListener('dragover', (e) => {
-    if (!e.dataTransfer.types.includes('text/sb-deck')) return;
-    e.preventDefault();
-    s.classList.add('drop-before');
-  });
-  s.addEventListener('dragleave', () => s.classList.remove('drop-before'));
-  s.addEventListener('drop', (e) => {
-    s.classList.remove('drop-before');
-    const id = e.dataTransfer.getData('text/sb-deck');
-    if (!id) return;
-    e.preventDefault();
-    sb.mutate('moveButton', id, null, page.id);
-  });
   return s;
 }
 
@@ -163,47 +139,20 @@ function fitDeck() {
 
 function deckButtonEl(b, ctx) {
   const node = SBDeck.render(b, ctx);
-  node.draggable = true;
   if (b.hotkey) node.append(el('span', { class: 'dk-hk' }, b.hotkey));
   node.append(el('button', { class: 'dk-edit', title: 'Edit', onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); openDeckEditor(b.id); } }, '⋯'));
-
-  node.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    pressButton(b, node);
-  });
-  const up = () => {
-    if (!node.classList.contains('down')) return;
-    node.classList.remove('down');
-    sb.deckUp(b.id);
-  };
-  node.addEventListener('pointerup', up);
-  node.addEventListener('pointerleave', up);
+  // press / drag: see SBSort.attach in setupDeckView
   node.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     openDeckEditor(b.id);
   });
-  node.addEventListener('dragstart', (e) => {
-    node.classList.remove('down');
-    e.dataTransfer.setData('text/sb-deck', b.id);
-    e.dataTransfer.effectAllowed = 'move';
-    node.classList.add('dragging');
-  });
-  node.addEventListener('dragend', () => node.classList.remove('dragging'));
-  node.addEventListener('dragover', (e) => {
-    if (!e.dataTransfer.types.includes('text/sb-deck')) return;
-    e.preventDefault();
-    node.classList.add('drop-before');
-  });
-  node.addEventListener('dragleave', () => node.classList.remove('drop-before'));
-  node.addEventListener('drop', (e) => {
-    node.classList.remove('drop-before');
-    const id = e.dataTransfer.getData('text/sb-deck');
-    if (!id) return;
-    e.preventDefault();
-    e.stopPropagation();
-    sb.mutate('moveButton', id, b.id);
-  });
   return node;
+}
+
+/** Does releasing this key matter (a sound in "hold" mode)? */
+function buttonHolds(b) {
+  const sounds = state.lib ? state.lib.sounds : [];
+  return b.actions.some((a) => a.type === 'sound' && (sounds.find((x) => x.id === a.id) || {}).mode === 'hold');
 }
 
 async function pressButton(b, node) {
@@ -656,6 +605,21 @@ function doFill() {
 
 // ---------------------------------------------------------------------------
 (function setupDeckView() {
+  const pressing = new Map(); // button id -> deckDown promise
+  SBSort.attach($('#deckGrid'), {
+    item: '.dk-btn',
+    scroller: $('#deckStage'),
+    pressClass: 'down',
+    holdFires: (n) => { const f = findButton(n.dataset.id); return !!f && buttonHolds(f.btn); },
+    onPress: (n) => { const f = findButton(n.dataset.id); if (f) pressing.set(f.btn.id, pressButton(f.btn)); },
+    // release after the press reached the core, so a quick click can't overtake it
+    onRelease: (n) => { const id = n.dataset.id; Promise.resolve(pressing.get(id)).finally(() => { pressing.delete(id); sb.deckUp(id); }); },
+    onMove: (id, before) => sb.mutate('moveButton', id, before, deckPage().id),
+    targets: () => [...document.querySelectorAll('#pages li')]
+      .filter((li) => li.dataset.id !== (deckPage() || {}).id)
+      .map((li) => ({ el: li, onDrop: (id) => { sb.mutate('moveButton', id, null, li.dataset.id); toast('Tombol dipindah ke halaman ' + li.querySelector('.bname').textContent); } })),
+    onEnd: () => { if (deckUi.deferRender) { deckUi.deferRender = false; renderDeck(); } },
+  });
   for (const b of document.querySelectorAll('#views button')) b.addEventListener('click', () => setView(b.dataset.v));
   $('#addPage').addEventListener('click', async () => {
     const p = await sb.mutate('addPage');

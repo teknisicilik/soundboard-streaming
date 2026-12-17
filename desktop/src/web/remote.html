@@ -3,105 +3,208 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-<meta name="theme-color" content="#0d0e10" />
+<meta name="theme-color" content="#0b0c0e" />
 <meta name="mobile-web-app-capable" content="yes" />
 <link rel="manifest" href="/manifest.json" />
 <link rel="icon" href="/icon.png" />
 <link rel="stylesheet" href="/deck.css" />
 <title>Soundboard Remote</title>
 <style>
-  :root { --bg:#0d0e10; --panel:#131416; --panel2:#1d1f23; --line:#26282d; --text:#e8e9eb; --muted:#8d919a; --accent:#4c8dff; --danger:#ef3b3b; --ok:#2bd46a; --display: Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Segoe UI', system-ui, sans-serif; }
+  :root {
+    --bg:#0b0c0e; --s0:#0e0f11; --s1:#141518; --s2:#1c1e22; --s3:#26282d; --line:#24262b;
+    --text:#eceef1; --muted:#80858f; --accent:#4c8dff; --red:#ef3b3b; --ok:#2bd46a;
+    --display: Bahnschrift, 'DIN Alternate', 'Roboto Condensed', 'Segoe UI', system-ui, sans-serif;
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
-  header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); background: var(--panel); border-bottom: 1px solid var(--line); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: #6b7280; flex-shrink: 0; }
-  .dot.ok { background: var(--ok); }
-  .dot.bad { background: var(--danger); }
-  #status { font-size: 13px; color: var(--muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  button { font: inherit; color: inherit; border: none; cursor: pointer; }
-  #stop { background: var(--danger); color: #fff; font: 700 14px var(--display); border-radius: 10px; padding: 10px 16px; letter-spacing: .08em; }
-  #stop:active { transform: scale(.95); }
-  .tabs { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; background: var(--panel); border-bottom: 1px solid var(--line); scrollbar-width: none; }
-  .tabs button { background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 14px; white-space: nowrap; font: 600 14px var(--display); color: var(--muted); }
-  .tabs button.on { background: var(--panel2); color: var(--text); }
-  .vol { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 13px; color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--line); }
-  .vol input { flex: 1; accent-color: var(--accent); }
-  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); grid-auto-rows: 96px; gap: 10px; padding: 12px; padding-bottom: 90px; }
-  .pad { --c:#3b82f6; position: relative; overflow: hidden; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 8px;
-    background: color-mix(in oklab, var(--c) 80%, #050506); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 -3px 0 rgba(0,0,0,.28); color: #fff; touch-action: manipulation; transition: transform .05s; }
-  .pad.down { transform: scale(.94); filter: brightness(1.2); }
-  .pad.playing { box-shadow: inset 0 0 0 3px #fff; }
-  .pad .e { font-size: 30px; line-height: 1.1; }
-  .pad .n { font: 600 13px var(--display); line-height: 1.2; max-height: 2.4em; overflow: hidden; word-break: break-word; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
-  .pad .p { position: absolute; left: 0; bottom: 0; height: 4px; background: #fff; width: 0; }
-  .center { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; background: var(--bg); }
-  .center input { font: inherit; font-size: 28px; letter-spacing: 8px; text-align: center; width: 220px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); }
-  .center button { background: var(--accent); padding: 12px 28px; border-radius: 12px; font-weight: 700; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  button { font: inherit; color: inherit; border: none; background: none; cursor: pointer; padding: 0; }
   .hidden { display: none !important; }
-  .fab { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 12px 18px; box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 14px; }
-  .toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 12px; font-size: 14px; }
-  .mode { display: flex; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .mode button { flex: 1; padding: 10px; background: none; color: var(--muted); font: 600 14px var(--display); letter-spacing: .03em; border-bottom: 2px solid transparent; }
-  #deckView { padding: 10px; padding-bottom: 30px; }
-  #deckView .dk-grid { gap: 8px; }
-  #deckView .dk-grid { background: #08090a; border: 1px solid #1c1e22; border-radius: 18px; padding: 10px; }
-  .dpages { display: flex; gap: 6px; overflow-x: auto; padding: 0 0 10px; scrollbar-width: none; }
-  .dpages button { background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 14px; white-space: nowrap; font: 600 14px var(--display); color: var(--muted); }
-  .dpages button.on { background: var(--panel2); color: var(--text); }
-  .dempty { color: var(--muted); text-align: center; padding: 40px 16px; }
-  .mode button.on { color: var(--text); border-bottom-color: var(--accent); }
-  #obs { padding: 12px; display: flex; flex-direction: column; gap: 12px; padding-bottom: 40px; }
-  .oh { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; display: flex; justify-content: space-between; align-items: center; }
-  .oh label { text-transform: none; letter-spacing: 0; font-size: 13px; display: flex; gap: 6px; align-items: center; }
-  .outs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .out { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; text-align: left; display: flex; flex-direction: column; gap: 2px; }
-  .out b { font-size: 14px; } .out span { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
-  .out.red { background: #34151a; border-color: var(--danger); } .out.red b { color: #fca5a5; }
-  .out.amber { background: #3a2a0c; border-color: #f59e0b; }
-  .out.green { background: #102a1c; border-color: var(--ok); }
-  .out:disabled { opacity: .35; }
-  .scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-  .scene { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 18px 8px; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ssel { width: 50%; font: inherit; font-size: 14px; padding: 8px; border-radius: 10px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
-  .scene small { display: block; font-weight: 400; font-size: 11px; color: #7fb0ff; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
-  .scene.pgm { background: #34151a; border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
-  .scene.pvw { background: #102a1c; border-color: var(--ok); }
-  .scene:active, .out:active { transform: scale(.96); }
-  .trans { background: var(--accent); border-radius: 12px; padding: 14px; font-weight: 700; }
-  .orow { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
-  .orow .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .orow input { width: 40%; accent-color: var(--accent); }
-  .orow .db { width: 58px; text-align: right; font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
-  .ico { width: 40px; height: 36px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); font-size: 16px; flex-shrink: 0; }
-  .ico.off { background: #3a1016; border-color: #5b1d24; }
-  .orow.dim .n { opacity: .45; text-decoration: line-through; }
-  .ostats { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
-  .omsg { color: var(--muted); text-align: center; padding: 40px 16px; }
+  svg { display: block; }
+
+  /* ---- Frame: bottom tab bar in portrait, side rail in landscape -------- */
+  #app { position: fixed; inset: 0; display: grid; grid-template: "main" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
+  .main { grid-area: main; display: flex; flex-direction: column; min-height: 0; min-width: 0; position: relative; }
+  .modes { grid-area: nav; display: flex; gap: 6px; padding: 6px 14px max(8px, env(safe-area-inset-bottom)); background: var(--s0); border-top: 1px solid #17181b; }
+  .modes button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; font: 600 12px var(--display); letter-spacing: .04em; color: var(--muted); }
+  .modes svg { width: 54px; height: 30px; padding: 5px 15px; border-radius: 15px; transition: background .15s, color .15s; }
+  .modes button.on { color: var(--text); }
+  .modes button.on svg { background: var(--accent); color: #fff; }
+  .modes .stop { display: none; color: #fff; }
+
+  .top { flex: none; display: flex; align-items: center; gap: 6px; min-height: 56px; padding: env(safe-area-inset-top) 14px 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #6b7280; flex-shrink: 0; margin: 0 6px 0 2px; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px rgba(43,212,106,.15); }
+  .dot.bad { background: var(--red); box-shadow: 0 0 0 3px rgba(239,59,59,.18); }
+  .pills { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .pills::-webkit-scrollbar { display: none; }
+  .pills.ovf { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .pills button { flex: none; font: 600 15px var(--display); color: var(--muted); padding: 8px 13px; border-radius: 9px; white-space: nowrap; }
+  .pills button.on { background: var(--s2); color: var(--text); }
+  .ttl { flex: 1; min-width: 0; font: 600 15px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ttl small { color: var(--muted); font: 13px var(--display); margin-left: 8px; }
+  .iconbtn { width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--s2); display: grid; place-items: center; color: var(--text); cursor: pointer; }
+  .iconbtn:active { transform: scale(.94); }
+  .stop { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 12px; background: var(--red); color: #fff; font: 700 14px var(--display); letter-spacing: .08em; }
+  .stop::before { content: ''; width: 11px; height: 11px; border-radius: 2px; background: #fff; flex: none; }
+  .stop:active { transform: scale(.95); filter: brightness(1.15); }
+  .banner { position: absolute; z-index: 5; left: 50%; top: calc(env(safe-area-inset-top) + 60px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: #2a1013; border: 1px solid #5b1d24; color: #ffb4ba; font: 600 13px var(--display); white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+  .banner::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+
+  .view { flex: 1; min-height: 0; }
+
+  /* ---- Deck: one page always fits the screen ---------------------------- */
+  #deckView { display: flex; overflow: auto; padding: 4px 14px 14px; touch-action: pan-y; }
+  #deckView .bezel { margin: auto; }
+  #dgrid { --gap: 10px; }
+  .dk-btn .dk-emoji { font-size: clamp(18px, 34cqi, 64px); }
+  .dempty { margin: auto; max-width: 320px; color: var(--muted); text-align: center; line-height: 1.5; }
+  .dempty b { display: block; color: var(--text); font: 600 17px var(--display); margin-bottom: 6px; }
+
+  /* ---- Sound ------------------------------------------------------------ */
+  #soundView { display: flex; flex-direction: column; }
+  #sgridWrap { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 12px; touch-action: pan-y; }
+  #grid { --gap: 10px; }
+  .pad .p { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; background: #fff; pointer-events: none; }
+  .pad.noemo .dk-label { font-size: clamp(11px, 15cqi, 20px); max-height: 3.4em; margin: auto 0; }
+  .master { flex: none; display: flex; align-items: center; gap: 12px; margin: 0 14px 12px; padding: 6px 14px; background: var(--s1); border: 1px solid var(--line); border-radius: 16px; color: var(--muted); }
+  .val { flex: none; width: 46px; text-align: right; font: 600 13px var(--display); color: var(--text); }
+
+  /* Flat range slider (master, OBS mixer) */
+  input.rng { --v: 50%; flex: 1; min-width: 0; height: 34px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; touch-action: none; cursor: pointer; }
+  input.rng::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--text) var(--v), #2c2f35 var(--v)); }
+  input.rng::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--text) var(--v), #2c2f35 var(--v)); }
+  input.rng::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  input.rng::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+  input.rng.mutedv::-webkit-slider-runnable-track { background: linear-gradient(to right, #5a5e66 var(--v), #2c2f35 var(--v)); }
+  input.rng.mutedv::-moz-range-track { background: linear-gradient(to right, #5a5e66 var(--v), #2c2f35 var(--v)); }
+
+  /* ---- OBS -------------------------------------------------------------- */
+  #obs { overflow-y: auto; padding: 2px 14px 16px; display: flex; flex-direction: column; gap: 12px; touch-action: pan-y; }
+  #obs .col { display: contents; }
+  #obs > *, #obs .col > * { flex-shrink: 0; }
+  .lbl { font: 600 11px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 2px 0 -4px 2px; }
+  .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ht { min-height: 92px; border-radius: 18px; padding: 12px 16px; background: var(--s1); border: 1px solid var(--line); display: flex; flex-direction: column; justify-content: space-between; gap: 4px; text-align: left; }
+  .ht .k { font: 700 13px var(--display); letter-spacing: .1em; color: var(--muted); display: flex; align-items: center; gap: 7px; }
+  .ht .k::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .ht .t { font: 600 26px var(--display); letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+  .ht .t.idle { font-size: 20px; color: #c9ccd2; }
+  .ht .s { font: 13px var(--display); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ht.red { background: #e11d2e; border-color: #e11d2e; }
+  .ht.red .k, .ht.red .s { color: #ffd5d8; } .ht.red .k::before { background: #fff; }
+  .ht.amber { background: #8a5300; border-color: #c77700; }
+  .ht.amber .k, .ht.amber .s { color: #ffe2b0; }
+  .ht:active, .sc:active, .chip:active { transform: scale(.97); }
+  .scs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .sc { position: relative; min-height: 58px; border-radius: 14px; background: var(--s1); border: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; padding: 8px 14px; text-align: left; font: 600 16px var(--display); }
+  .sc .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sc small { font: 12px var(--display); color: #8fb6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; max-width: calc(100% - 60px); }
+  .sc .bd { position: absolute; right: 9px; bottom: 9px; font: 700 10px var(--display); letter-spacing: .08em; color: #fff; padding: 2px 6px; border-radius: 5px; }
+  .sc.pgm { background: #2a1013; border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+  .sc.pgm .bd { background: #e11d2e; }
+  .sc.pvw { background: #0f2619; border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+  .sc.pvw .bd { background: #15a34a; }
+  .trans { height: 50px; border-radius: 14px; background: var(--accent); color: #fff; font: 700 15px var(--display); letter-spacing: .02em; }
+  .card { background: var(--s1); border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px; }
+  .mr { display: flex; align-items: center; gap: 12px; min-height: 46px; font: 600 14px var(--display); }
+  .mr + .mr { border-top: 1px solid #1b1d21; }
+  .mr .n { flex: 0 1 34%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mr.solo .n { flex: 1; }
+  .mr.dim .n { color: var(--muted); text-decoration: line-through; }
+  .mb { width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--s2); display: grid; place-items: center; color: var(--text); }
+  .mb.off { background: #3a1016; color: #ff8f98; }
+  .mr .val { width: 52px; }
+  .mr .val.dimv { color: var(--muted); }
+  .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+  .chip { height: 44px; border-radius: 12px; background: var(--s1); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; gap: 8px; font: 600 13px var(--display); color: #c9ccd2; white-space: nowrap; }
+  .chip .led { width: 7px; height: 7px; border-radius: 50%; background: #4b4f58; flex: none; }
+  .chip.on { color: var(--text); } .chip.on .led { background: var(--ok); }
+  .chip.act { background: var(--s2); color: var(--text); }
+  .chip:disabled { opacity: .35; }
+  .ostats { font: 12px var(--display); color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+  .omsg { margin: auto; max-width: 320px; color: var(--muted); text-align: center; line-height: 1.5; }
+  .omsg b { display: block; color: var(--text); font: 600 17px var(--display); margin-bottom: 6px; }
+
+  /* Page / bank change: a short slide in the swipe direction */
+  @keyframes inR { from { transform: translateX(28px); opacity: .25; } }
+  @keyframes inL { from { transform: translateX(-28px); opacity: .25; } }
+  @keyframes bump { 50% { transform: translateX(var(--b)); } }
+  .slideR { animation: inR .18s ease-out; } .slideL { animation: inL .18s ease-out; }
+  .bumpL { --b: 10px; animation: bump .18s ease-out; } .bumpR { --b: -10px; animation: bump .18s ease-out; }
+
+  /* ---- PIN + toast ------------------------------------------------------ */
+  .center { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: var(--bg); }
+  .center h2 { margin: 0; font: 600 24px var(--display); }
+  .center p { margin: 0; color: var(--muted); max-width: 300px; }
+  .center input { font: 600 30px var(--display); letter-spacing: 10px; text-align: center; width: 230px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--s1); color: var(--text); outline: none; }
+  .center input:focus { border-color: var(--accent); }
+  .center button { background: var(--accent); color: #fff; height: 48px; padding: 0 32px; border-radius: 14px; font: 700 15px var(--display); letter-spacing: .03em; }
+  .toast { position: fixed; z-index: 15; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: calc(100% - 32px); background: var(--s2); border: 1px solid var(--s3); padding: 10px 16px; border-radius: 12px; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+
+  @media (orientation: landscape) {
+    #app { grid-template: "nav main" minmax(0, 1fr) / auto minmax(0, 1fr); }
+    .modes { flex-direction: column; align-items: center; gap: 4px; width: calc(86px + env(safe-area-inset-left)); padding: max(14px, env(safe-area-inset-top)) 0 max(14px, env(safe-area-inset-bottom)) env(safe-area-inset-left); border-top: 0; border-right: 1px solid #17181b; }
+    .modes button { flex: none; width: 66px; padding: 6px 0; font-size: 11px; }
+    .modes svg { width: 50px; padding: 5px 13px; }
+    .modes .stop { display: flex; flex-direction: column; justify-content: center; gap: 5px; margin-top: auto; width: 62px; height: 62px; padding: 0; font-size: 11px; }
+    .top .stop { display: none; }
+    .top { min-height: 52px; padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) 0 18px; }
+    .banner { top: calc(env(safe-area-inset-top) + 54px); }
+    #deckView { padding: 0 max(18px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) 18px; }
+    #deckView .bezel { background: #060708; border: 1px solid #1a1c20; border-radius: 20px; padding: 12px; }
+    #dgrid { --gap: 9px; }
+    #sgridWrap { padding: 2px max(18px, env(safe-area-inset-right)) 10px 18px; }
+    #soundView .pad { aspect-ratio: 4 / 3; border-radius: 14px; }
+    .master { margin: 0 max(18px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) 18px; padding: 2px 14px; }
+    #obs { display: grid; grid-template-columns: 1.1fr 1fr; align-items: start; gap: 16px; overflow: hidden; padding: 0 max(20px, env(safe-area-inset-right)) 0 18px; }
+    #obs .col { display: flex; flex-direction: column; gap: 10px; height: 100%; overflow-y: auto; padding-bottom: max(14px, env(safe-area-inset-bottom)); scrollbar-width: none; }
+    #obs .col::-webkit-scrollbar { display: none; }
+    #obs > .omsg { grid-column: 1 / -1; align-self: center; }
+    .ht { min-height: 80px; }
+    .mr { min-height: 40px; }
+    .toast { bottom: calc(18px + env(safe-area-inset-bottom)); }
+  }
 </style>
 </head>
 <body>
-  <header>
-    <span class="dot" id="dot"></span>
-    <span id="status">Menghubungkan…</span>
-    <button id="stop">■ STOP</button>
-  </header>
-  <nav class="mode" id="mode"><button data-m="deck" class="on">🎛️ Deck</button><button data-m="sound">🎵 Sound</button><button data-m="obs">🎬 OBS</button></nav>
-  <main id="deckView" class="hidden"><nav class="dpages" id="dpages"></nav><div class="dk-grid" id="dgrid"></div></main>
-  <div id="soundView">
-  <nav class="tabs" id="tabs"></nav>
-  <div class="vol">Master <input type="range" id="master" min="0" max="1.5" step="0.01" /><span id="mv">100%</span></div>
-  <main id="grid"></main>
-  </div>
-  <main id="obs" class="hidden"></main>
-  <label class="fab" id="uploadFab">⤒ Kirim sound<input type="file" accept="audio/*" multiple id="file" class="hidden" /></label>
+<div id="app">
+  <nav class="modes" id="mode">
+    <button data-m="deck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg>Deck</button>
+    <button data-m="sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>Sound</button>
+    <button data-m="obs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>OBS</button>
+    <button class="stop" data-stop>STOP</button>
+  </nav>
 
-  <div class="center hidden" id="pinBox">
-    <h2>Masukkan PIN</h2>
-    <div style="color:var(--muted)">PIN ada di aplikasi Soundboard Streaming di PC.</div>
-    <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off" />
-    <button id="pinGo">Hubungkan</button>
+  <div class="main">
+    <header class="top">
+      <span class="dot" id="dot" title="Menghubungkan…"></span>
+      <nav class="pills" id="pills"></nav>
+      <span class="ttl hidden" id="ttl"></span>
+      <label class="iconbtn hidden" id="uploadBtn" title="Kirim sound dari HP"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><input type="file" accept="audio/*" multiple id="file" class="hidden" /></label>
+      <button class="stop" data-stop>STOP</button>
+    </header>
+    <div class="banner hidden" id="banner"></div>
+
+    <main class="view hidden" id="deckView"><div class="bezel"><div class="dk-grid" id="dgrid"></div></div></main>
+    <main class="view hidden" id="soundView">
+      <div id="sgridWrap"><div class="dk-grid" id="grid"></div></div>
+      <div class="master">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        <input class="rng" type="range" id="master" min="0" max="1.5" step="0.01" aria-label="Volume master" />
+        <span class="val" id="mv">100%</span>
+      </div>
+    </main>
+    <main class="view hidden" id="obs"></main>
   </div>
-  <div class="toast hidden" id="toast"></div>
+</div>
+
+<div class="center hidden" id="pinBox">
+  <h2>Masukkan PIN</h2>
+  <p>PIN ada di aplikasi Soundboard Streaming di PC.</p>
+  <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off" />
+  <button id="pinGo">Hubungkan</button>
+</div>
+<div class="toast hidden" id="toast"></div>
 
 <script src="/deck.js"></script>
 <script>
@@ -113,15 +216,38 @@
   let playing = new Map(); // id -> {pos, dur, loop, at}
   let retry = 0, masterDragging = false;
   let sys = {}, discord = {};
-  let obs = null, obsShape = '', ssOpen = false, view = localStorage.getItem('sbs_view') || 'deck';
+  let obs = null, obsShape = '', view = localStorage.getItem('sbs_view') || 'deck';
   let deck = { pages: [] }, deckPageId = localStorage.getItem('sbs_dpage') || '';
+  const isLand = () => matchMedia('(orientation: landscape)').matches;
+  const buzz = (ms) => { if (navigator.vibrate) navigator.vibrate(ms); };
+
+  const ICON = {
+    spk: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+    mute: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    eye: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    eyeOff: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><path d="M4 4l16 16"/></svg>',
+  };
 
   function toast(msg) {
     const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
     clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), 2500);
   }
-  function setStatus(txt, cls) { $('#status').textContent = txt; $('#dot').className = 'dot ' + (cls || ''); }
+  function setStatus(txt, cls) {
+    $('#dot').className = 'dot ' + (cls || ''); $('#dot').title = txt;
+    const b = $('#banner'); b.textContent = txt; b.classList.toggle('hidden', cls === 'ok');
+  }
   function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'class') e.className = v;
+      else if (k === 'html') e.innerHTML = v;
+      else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat()) if (c != null) e.append(c);
+    return e;
+  }
 
   function connect() {
     setStatus('Menghubungkan…');
@@ -131,7 +257,7 @@
       const m = JSON.parse(ev.data);
       if (m.t === 'welcome') { retry = 0; localStorage.setItem('sbs_pin', pin); $('#pinBox').classList.add('hidden'); setStatus('Terhubung ke ' + m.server, 'ok'); }
       else if (m.t === 'error' && m.code === 'bad_pin') { pin = ''; localStorage.removeItem('sbs_pin'); $('#pinBox').classList.remove('hidden'); setStatus('PIN salah', 'bad'); }
-      else if (m.t === 'library') { lib = m; render(); setMaster(m.master); obsShape = ''; renderObs(); renderDeck(); }
+      else if (m.t === 'library') { lib = m; renderSound(); setMaster(m.master); obsShape = ''; renderObs(); renderDeck(); }
       else if (m.t === 'master') setMaster(m.v);
       else if (m.t === 'obs') { obs = m; renderObs(); deckState(); }
       else if (m.t === 'deck') { deck = m; renderDeck(); }
@@ -151,33 +277,107 @@
     };
   }
 
-  function setMaster(v) { if (!masterDragging) $('#master').value = v; $('#mv').textContent = Math.round(v * 100) + '%'; }
-
-  function render() {
-    if (!lib.banks.some((b) => b.id === bankId)) bankId = lib.banks[0] ? lib.banks[0].id : '';
-    const tabs = $('#tabs'); tabs.innerHTML = '';
-    for (const b of lib.banks) {
-      const btn = document.createElement('button');
-      btn.textContent = b.name; if (b.id === bankId) btn.className = 'on';
-      btn.onclick = () => { bankId = b.id; localStorage.setItem('sbs_bank', bankId); render(); };
-      tabs.append(btn);
-    }
-    const grid = $('#grid'); grid.innerHTML = '';
-    for (const s of lib.sounds.filter((x) => x.bankId === bankId)) {
-      const pad = document.createElement('div');
-      pad.className = 'pad'; pad.dataset.id = s.id; pad.style.setProperty('--c', s.color);
-      pad.innerHTML = (s.emoji ? `<div class="e"></div>` : '') + `<div class="n"></div><div class="p"></div>`;
-      if (s.emoji) pad.querySelector('.e').textContent = s.emoji;
-      pad.querySelector('.n').textContent = s.name;
-      pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pad.classList.add('down'); send({ t: 'play', id: s.id }); if (navigator.vibrate) navigator.vibrate(12); });
-      const up = () => { if (!pad.classList.contains('down')) return; pad.classList.remove('down'); send({ t: 'release', id: s.id }); };
-      pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up); pad.addEventListener('pointerleave', up);
-      pad.addEventListener('contextmenu', (e) => e.preventDefault());
-      grid.append(pad);
-    }
-    markPlaying();
+  // ---- Header: page / bank pills per view ---------------------------------
+  function renderTop() {
+    const pills = $('#pills'), ttl = $('#ttl');
+    pills.innerHTML = '';
+    let items = [], cur = '', pick = null, title = '';
+    if (view === 'deck') { items = deck.pages; cur = (curPage() || {}).id; pick = gotoPage; title = 'Deck'; }
+    else if (view === 'sound') { items = lib.banks; cur = bankId; pick = gotoBank; title = 'Sound'; }
+    for (const it of items) pills.append(h('button', { class: it.id === cur ? 'on' : '', onclick: () => pick(it.id, 0) }, it.name));
+    pills.classList.toggle('hidden', !items.length);
+    ttl.classList.toggle('hidden', !!items.length);
+    if (view === 'obs') obsTitle(); else ttl.textContent = title;
+    const on = pills.querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    $('#uploadBtn').classList.toggle('hidden', view !== 'sound');
+    pillsOvf();
+  }
+  function pillsOvf() { const p = $('#pills'); p.classList.toggle('ovf', p.scrollWidth > p.clientWidth + 2 && p.scrollLeft + p.clientWidth < p.scrollWidth - 2); }
+  $('#pills').addEventListener('scroll', pillsOvf, { passive: true });
+  function obsTitle() {
+    if (view !== 'obs') return;
+    const o = obs, ttl = $('#ttl');
+    const txt = !o ? 'OBS' : o.state === 'connected' ? 'OBS terhubung' : !o.enabled ? 'OBS belum diaktifkan' : o.state === 'connecting' ? 'Menghubungkan OBS…' : 'OBS tidak terhubung';
+    if (ttl.textContent !== txt) ttl.textContent = txt;
+  }
+  function slide(el, dir) { el.classList.remove('slideL', 'slideR', 'bumpL', 'bumpR'); void el.offsetWidth; el.classList.add(dir); }
+  function gotoPage(id, dir) { deckPageId = id; localStorage.setItem('sbs_dpage', id); renderDeck(); if (dir) slide($('#dgrid'), dir > 0 ? 'slideR' : 'slideL'); }
+  function gotoBank(id, dir) { bankId = id; localStorage.setItem('sbs_bank', id); renderSound(); if (dir) slide($('#grid'), dir > 0 ? 'slideR' : 'slideL'); }
+  function flip(dir) {
+    const list = view === 'deck' ? deck.pages : lib.banks;
+    const cur = view === 'deck' ? (curPage() || {}).id : bankId;
+    const i = list.findIndex((x) => x.id === cur), j = i + dir;
+    const grid = view === 'deck' ? $('#dgrid') : $('#grid');
+    if (i < 0 || j < 0 || j >= list.length) { slide(grid, dir > 0 ? 'bumpR' : 'bumpL'); return; }
+    buzz(8);
+    (view === 'deck' ? gotoPage : gotoBank)(list[j].id, dir);
   }
 
+  // ---- Key presses + swipe -----------------------------------------------
+  // Keys fire on touch-down. When the view can be swiped (more than one page)
+  // or scrolled, the press waits ~90 ms: a finger that moves in that time is a
+  // swipe/scroll, not a press. A quick tap fires on release.
+  let G = null;
+  function canMove(el) { return (view === 'deck' ? deck.pages.length : lib.banks.length) > 1 || el.scrollHeight > el.clientHeight + 2; }
+  function fire(g) { if (g.fired || g.dead) return; g.fired = true; clearTimeout(g.timer); g.key._down(); }
+  function release(g) { if (!g.key) return; g.key.classList.remove('down'); if (g.fired) g.key._up(); }
+  function onDown(e) {
+    if (e.button > 0 || G) return;
+    const key = e.target.closest('.dk-btn');
+    const g = G = { id: e.pointerId, x: e.clientX, y: e.clientY, key: key && key._down ? key : null, fired: false, dead: false };
+    if (!g.key) { g.dead = true; return; }
+    e.preventDefault();
+    g.key.classList.add('down');
+    if (canMove(e.currentTarget)) g.timer = setTimeout(() => fire(g), 90); else fire(g);
+  }
+  addEventListener('pointermove', (e) => {
+    const g = G; if (!g || e.pointerId !== g.id || g.fired || g.dead) return;
+    if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 10) { g.dead = true; clearTimeout(g.timer); g.key.classList.remove('down'); }
+  });
+  addEventListener('pointerup', (e) => {
+    const g = G; if (!g || e.pointerId !== g.id) return; G = null;
+    if (g.key && !g.dead) fire(g);
+    release(g);
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.fired && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) flip(dx < 0 ? 1 : -1);
+  });
+  addEventListener('pointercancel', (e) => { const g = G; if (!g || e.pointerId !== g.id) return; G = null; clearTimeout(g.timer); release(g); });
+  for (const v of ['#deckView', '#sgridWrap']) {
+    $(v).addEventListener('pointerdown', onDown);
+    $(v).addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // ---- Sound ---------------------------------------------------------------
+  function setMaster(v) {
+    const m = $('#master');
+    if (!masterDragging) m.value = v;
+    rng(m); $('#mv').textContent = Math.round((masterDragging ? +m.value : v) * 100) + '%';
+  }
+  function rng(el) { el.style.setProperty('--v', ((el.value - el.min) / (el.max - el.min)) * 100 + '%'); }
+
+  function renderSound() {
+    if (!lib.banks.some((b) => b.id === bankId)) bankId = lib.banks[0] ? lib.banks[0].id : '';
+    if (view === 'sound') renderTop();
+    const grid = $('#grid'); grid.innerHTML = '';
+    for (const s of lib.sounds.filter((x) => x.bankId === bankId)) {
+      const pad = h('div', { class: 'dk-btn pad' + (s.emoji ? '' : ' noemo'), 'data-id': s.id },
+        s.emoji ? h('div', { class: 'dk-emoji' }, s.emoji) : null, h('div', { class: 'dk-label' }, s.name), h('div', { class: 'p' }));
+      pad.style.setProperty('--c', s.color);
+      pad._down = () => { send({ t: 'play', id: s.id }); buzz(12); };
+      pad._up = () => send({ t: 'release', id: s.id });
+      grid.append(pad);
+    }
+    if (!grid.children.length) grid.append(h('div', { class: 'dempty', style: 'grid-column:1/-1;padding-top:40px' }, h('b', {}, 'Bank ini masih kosong'), 'Tambah sound di app PC, atau tekan + untuk kirim dari HP.'));
+    fitSound();
+    markPlaying();
+  }
+  function fitSound() {
+    const wrap = $('#sgridWrap'), grid = $('#grid');
+    const cs = getComputedStyle(wrap);
+    const W = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (W <= 0) return;
+    grid.style.setProperty('--cols', Math.max(3, Math.floor((W + 10) / (isLand() ? 128 : 122))));
+  }
   function markPlaying() {
     for (const pad of document.querySelectorAll('.pad')) {
       const on = playing.has(pad.dataset.id);
@@ -185,7 +385,6 @@
       if (!on) pad.querySelector('.p').style.width = '0';
     }
   }
-
   function tick() {
     const now = performance.now();
     for (const [id, p] of playing) {
@@ -196,11 +395,13 @@
     requestAnimationFrame(tick);
   }
 
-  $('#stop').onclick = () => { send({ t: 'stopAll' }); if (navigator.vibrate) navigator.vibrate(30); };
+  for (const b of document.querySelectorAll('[data-stop]')) b.onclick = () => { send({ t: 'stopAll' }); buzz(30); };
   const master = $('#master');
-  master.addEventListener('input', () => { masterDragging = true; $('#mv').textContent = Math.round(master.value * 100) + '%'; send({ t: 'master', v: +master.value }); });
+  master.addEventListener('input', () => { masterDragging = true; rng(master); $('#mv').textContent = Math.round(master.value * 100) + '%'; send({ t: 'master', v: +master.value }); });
   master.addEventListener('change', () => { masterDragging = false; });
-  $('#pinGo').onclick = () => { pin = $('#pin').value.trim(); $('#pinBox').classList.add('hidden'); connect(); };
+  const goPin = () => { pin = $('#pin').value.trim(); $('#pinBox').classList.add('hidden'); connect(); };
+  $('#pinGo').onclick = goPin;
+  $('#pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') goPin(); });
   $('#file').addEventListener('change', async (e) => {
     for (const f of e.target.files) {
       toast('Mengirim ' + f.name + '…');
@@ -211,145 +412,147 @@
     e.target.value = '';
   });
 
-
   // ---- OBS ---------------------------------------------------------------
   const dur = (sec) => { sec = Math.floor(sec || 0); return `${Math.floor(sec / 3600)}:${String(Math.floor(sec % 3600 / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`; };
-  const volDb = (m) => m <= 0.00001 ? '-∞ dB' : (20 * Math.log10(m)).toFixed(1) + ' dB';
-  const ocmd = (o) => { send({ t: 'obs', ...o }); if (navigator.vibrate) navigator.vibrate(12); };
-  function h(tag, attrs, ...kids) {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-      else if (k === 'class') e.className = v;
-      else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
-    }
-    for (const c of kids.flat()) if (c != null) e.append(c);
-    return e;
-  }
-  function setView(v) {
-    view = v; localStorage.setItem('sbs_view', v);
-    for (const b of document.querySelectorAll('#mode button')) b.classList.toggle('on', b.dataset.m === v);
-    $('#soundView').classList.toggle('hidden', v !== 'sound');
-    $('#deckView').classList.toggle('hidden', v !== 'deck');
-    if (v === 'deck') renderDeck();
-    $('#uploadFab').classList.toggle('hidden', v !== 'sound');
-    $('#obs').classList.toggle('hidden', v !== 'obs');
-    obsShape = ''; renderObs();
-  }
-  function streamText(o) { return o.stream.active ? `${dur(o.stream.time)} · ${(o.stream.kbps / 1000).toFixed(1)} Mb/s` : 'offline'; }
-  function statsText(o) { const s = o.stats; return `CPU ${s.cpu}% · ${s.fps} fps` + (o.stream.active ? ` · drop ${(o.stream.dropped * 100).toFixed(1)}%` : ''); }
+  const volDb = (m) => m <= 0.00001 ? '−∞' : (m >= 0.999 ? '0' : (20 * Math.log10(m)).toFixed(1)) + ' dB';
+  const ocmd = (o) => { send({ t: 'obs', ...o }); buzz(12); };
+  function streamSub(o) { const s = o.stream; return s.active ? `${(s.kbps / 1000).toFixed(1)} Mb/s · drop ${(s.dropped * 100).toFixed(1)}%` : 'offline'; }
+  function statsText(o) { return `CPU ${o.stats.cpu}% · ${o.stats.fps} fps`; }
   function renderObs() {
     const box = $('#obs');
+    obsTitle();
     if (view !== 'obs' || !obs) return;
     const o = obs;
-    const shape = JSON.stringify({ ...o, stream: { ...o.stream, time: 0, kbps: 0, dropped: 0 }, record: { ...o.record, time: 0 }, stats: 0, inputs: o.inputs.map((i) => [i.name, i.muted]) });
+    const shape = JSON.stringify({ ...o, stream: { ...o.stream, time: 0, kbps: 0, dropped: 0 }, record: { ...o.record, time: 0 }, stats: 0, inputs: o.inputs.map((i) => [i.name, i.muted]), land: isLand() });
     if (shape === obsShape) {
-      const st = box.querySelector('[data-k=stream]'); if (st) st.textContent = streamText(o);
-      const rc = box.querySelector('[data-k=record]'); if (rc && o.record.active) rc.textContent = dur(o.record.time);
-      const ss = box.querySelector('.ostats'); if (ss) ss.textContent = statsText(o);
+      const st = box.querySelector('[data-k=stime]'); if (st && o.stream.active) st.textContent = dur(o.stream.time);
+      const ss = box.querySelector('[data-k=ssub]'); if (ss) ss.textContent = streamSub(o);
+      const rc = box.querySelector('[data-k=rtime]'); if (rc && o.record.active) rc.textContent = dur(o.record.time);
+      const sx = box.querySelector('.ostats'); if (sx) sx.textContent = statsText(o);
       for (const i of o.inputs) {
         const sl = box.querySelector(`input[data-vol="${CSS.escape(i.name)}"]`);
-        if (sl && !sl.dragging) { sl.value = Math.cbrt(Math.min(1, i.vol)); sl.nextElementSibling.textContent = volDb(i.vol); }
+        if (sl && !sl.dragging) { sl.value = Math.cbrt(Math.min(1, i.vol)); rng(sl); sl.nextElementSibling.textContent = volDb(i.vol); }
       }
       return;
     }
     obsShape = shape;
     box.innerHTML = '';
     if (o.state !== 'connected') {
-      box.append(h('div', { class: 'omsg' }, !o.enabled ? 'Koneksi OBS belum diaktifkan di app PC (Pengaturan → OBS).' : o.state === 'connecting' ? 'Menghubungkan ke OBS…' : 'OBS tidak terhubung: ' + (o.error || 'OBS tidak berjalan')));
+      box.append(h('div', { class: 'omsg' },
+        h('b', {}, !o.enabled ? 'OBS belum diaktifkan' : o.state === 'connecting' ? 'Menghubungkan ke OBS…' : 'OBS tidak terhubung'),
+        !o.enabled ? 'Aktifkan di app PC: Pengaturan → OBS.' : o.state === 'connecting' ? '' : (o.error || 'Pastikan OBS berjalan dan WebSocket aktif.')));
       return;
     }
     const s = o.stream, r = o.record;
-    box.append(h('div', { class: 'outs' },
-      h('button', { class: 'out' + (s.active ? ' red' : ''), onclick: () => { if (confirm(s.active ? 'Hentikan STREAMING?' : 'Mulai STREAMING sekarang?')) ocmd({ a: 'stream' }); } },
-        h('b', {}, s.active ? (s.reconnecting ? '⟳ RECONNECT' : '● LIVE') : '◉ Mulai Stream'), h('span', { 'data-k': 'stream' }, streamText(o))),
-      h('button', { class: 'out' + (r.active ? (r.paused ? ' amber' : ' red') : ''), onclick: () => { if (!r.active || confirm('Hentikan REKAMAN?')) ocmd({ a: 'record' }); } },
-        h('b', {}, r.active ? (r.paused ? '⏸ JEDA' : '⏺ REC') : '⏺ Mulai Rekam'), h('span', { 'data-k': 'record' }, r.active ? dur(r.time) : 'tidak merekam')),
-      h('button', { class: 'out', disabled: !r.active, onclick: () => ocmd({ a: 'recordPause' }) }, h('b', {}, r.paused ? '▶ Lanjut rekam' : '⏸ Jeda rekam'), h('span', {}, 'rekaman')),
-      h('button', { class: 'out' + (o.vcam.active ? ' green' : ''), disabled: !o.vcam.available, onclick: () => ocmd({ a: 'vcam' }) }, h('b', {}, o.vcam.active ? '📷 VCam ON' : '📷 VCam OFF'), h('span', {}, 'virtual camera')),
-      h('button', { class: 'out' + (o.replay.active ? ' green' : ''), disabled: !o.replay.available, onclick: () => ocmd({ a: 'replay' }) }, h('b', {}, o.replay.active ? '⟲ Replay ON' : '⟲ Replay OFF'), h('span', {}, o.replay.available ? 'replay buffer' : 'mati di OBS')),
-      h('button', { class: 'out', disabled: !o.replay.active, onclick: () => ocmd({ a: 'replaySave' }) }, h('b', {}, '💾 Simpan replay'), h('span', {}, 'klip terakhir'))));
-    const studio = h('input', { type: 'checkbox', checked: o.studio, onchange: (e) => ocmd({ a: 'studio', on: e.target.checked }) });
-    box.append(h('div', { class: 'oh' }, h('span', {}, 'Scene'), h('label', {}, studio, 'Studio mode')));
-    const sname = (id) => { const x = id && lib.sounds.find((s) => s.id === id); return x ? (x.emoji ? x.emoji + ' ' : '') + x.name : ''; };
-    box.append(h('div', { class: 'scenes' }, o.scenes.map((n) => h('button', {
-      class: 'scene' + (n === o.program ? ' pgm' : o.studio && n === o.preview ? ' pvw' : ''),
-      onclick: () => ocmd({ a: 'scene', name: n, preview: o.studio }),
-    }, n, sname((o.sceneSounds || {})[n]) ? h('small', {}, '🔊 ' + sname(o.sceneSounds[n])) : null))));
-    if (o.studio) box.append(h('button', { class: 'trans', onclick: () => ocmd({ a: 'transition' }) }, 'Transisi ➜ ' + (o.preview || '')));
-    // optional sound per scene
-    const ss = o.sceneSounds || {};
-    const nSS = Object.keys(ss).length;
-    box.append(h('div', { class: 'oh' }, h('span', {}, 'Sound saat pindah scene' + (nSS ? ` (${nSS})` : '')),
-      h('button', { class: 'ico', style: 'width:auto;padding:0 12px;font-size:13px', onclick: () => { ssOpen = !ssOpen; obsShape = ''; renderObs(); } }, ssOpen ? 'Tutup' : 'Atur')));
-    if (ssOpen) {
-      for (const [key, label] of [...o.scenes.map((n) => [n, n]), ['*', 'Scene lain (default)']]) {
-        const sel = h('select', { class: 'ssel', onchange: (e) => send({ t: 'obs', a: 'sceneSound', scene: key, id: e.target.value }) });
-        sel.append(h('option', { value: '' }, '— tanpa sound —'));
-        for (const b of lib.banks) {
-          const g = h('optgroup', { label: b.name });
-          for (const x of lib.sounds.filter((x) => x.bankId === b.id)) g.append(h('option', { value: x.id, selected: ss[key] === x.id }, (x.emoji ? x.emoji + ' ' : '') + x.name));
-          if (g.children.length) sel.append(g);
-        }
-        box.append(h('div', { class: 'orow' }, h('span', { class: 'n' }, label), sel));
-      }
-      box.append(h('div', { class: 'ostats' }, 'Sound diputar otomatis setiap OBS pindah ke scene itu — dari OBS, hotkey, HP, maupun pad.'));
-    }
+    const hero = h('div', { class: 'hero' },
+      h('button', { class: 'ht' + (s.active ? ' red' : ''), onclick: () => { if (confirm(s.active ? 'Hentikan STREAMING?' : 'Mulai STREAMING sekarang?')) ocmd({ a: 'stream' }); } },
+        h('div', { class: 'k' }, s.active ? (s.reconnecting ? 'RECONNECT' : 'LIVE') : 'STREAM'),
+        s.active ? h('div', { class: 't', 'data-k': 'stime' }, dur(s.time)) : h('div', { class: 't idle' }, 'Mulai stream'),
+        h('div', { class: 's', 'data-k': 'ssub' }, streamSub(o))),
+      h('button', { class: 'ht' + (r.active ? (r.paused ? ' amber' : ' red') : ''), onclick: () => { if (!r.active || confirm('Hentikan REKAMAN?')) ocmd({ a: 'record' }); } },
+        h('div', { class: 'k' }, r.active ? (r.paused ? 'JEDA' : 'REC') : 'REKAM'),
+        r.active ? h('div', { class: 't', 'data-k': 'rtime' }, dur(r.time)) : h('div', { class: 't idle' }, 'Mulai rekam'),
+        h('div', { class: 's' }, r.active ? (r.paused ? 'ketuk untuk stop' : 'sedang merekam') : 'tidak merekam')));
 
-    box.append(h('div', { class: 'oh' }, h('span', {}, 'Audio mixer')));
-    for (const i of o.inputs) {
-      const db = h('span', { class: 'db' }, volDb(i.vol));
-      const sl = h('input', { type: 'range', min: 0, max: 1, step: 0.01, 'data-vol': i.name });
-      sl.value = Math.cbrt(Math.min(1, i.vol));
+    const sname = (id) => { const x = id && lib.sounds.find((y) => y.id === id); return x ? (x.emoji ? x.emoji + ' ' : '') + x.name : ''; };
+    const ss = o.sceneSounds || {};
+    const scenes = h('div', { class: 'scs' }, o.scenes.map((n) => {
+      const pgm = n === o.program, pvw = o.studio && n === o.preview && !pgm;
+      return h('button', { class: 'sc' + (pgm ? ' pgm' : pvw ? ' pvw' : ''), onclick: () => ocmd({ a: 'scene', name: n, preview: o.studio }) },
+        h('span', { class: 'nm' }, n),
+        sname(ss[n]) ? h('small', {}, '🔊 ' + sname(ss[n])) : null,
+        pgm ? h('span', { class: 'bd' }, 'TAYANG') : pvw ? h('span', { class: 'bd' }, 'PREVIEW') : null);
+    }));
+
+    const mixer = h('div', { class: 'card' }, o.inputs.map((i) => {
+      const db = h('span', { class: 'val' + (i.muted ? ' dimv' : '') }, volDb(i.vol));
+      const sl = h('input', { class: 'rng' + (i.muted ? ' mutedv' : ''), type: 'range', min: 0, max: 1, step: 0.01, 'data-vol': i.name, 'aria-label': 'Volume ' + i.name });
+      sl.value = Math.cbrt(Math.min(1, i.vol)); rng(sl);
       let t;
-      sl.addEventListener('input', () => { sl.dragging = true; const m = sl.value ** 3; db.textContent = volDb(m); clearTimeout(t); t = setTimeout(() => send({ t: 'obs', a: 'volume', name: i.name, v: m }), 60); });
+      sl.addEventListener('input', () => { sl.dragging = true; rng(sl); const m = sl.value ** 3; db.textContent = volDb(m); clearTimeout(t); t = setTimeout(() => send({ t: 'obs', a: 'volume', name: i.name, v: m }), 60); });
       sl.addEventListener('change', () => { sl.dragging = false; });
-      box.append(h('div', { class: 'orow' }, h('button', { class: 'ico' + (i.muted ? ' off' : ''), onclick: () => ocmd({ a: 'mute', name: i.name }) }, i.muted ? '🔇' : '🔊'), h('span', { class: 'n' }, i.name), sl, db));
+      return h('div', { class: 'mr' },
+        h('button', { class: 'mb' + (i.muted ? ' off' : ''), html: i.muted ? ICON.mute : ICON.spk, title: i.muted ? 'Unmute' : 'Mute', onclick: () => ocmd({ a: 'mute', name: i.name }) }),
+        h('span', { class: 'n', style: i.muted ? 'color:var(--muted)' : '' }, i.name), sl, db);
+    }));
+
+    const chip = (label, on, attrs) => h('button', { class: 'chip' + (on ? ' on' : ''), ...attrs }, h('span', { class: 'led' }), label);
+    const chips = h('div', { class: 'chips' },
+      chip('VCam', o.vcam.active, { disabled: !o.vcam.available, onclick: () => ocmd({ a: 'vcam' }) }),
+      chip('Replay', o.replay.active, { disabled: !o.replay.available, title: o.replay.available ? '' : 'Replay buffer mati di OBS', onclick: () => ocmd({ a: 'replay' }) }),
+      chip('Studio', o.studio, { onclick: () => ocmd({ a: 'studio', on: !o.studio }) }),
+      r.active ? h('button', { class: 'chip act', onclick: () => ocmd({ a: 'recordPause' }) }, r.paused ? '▶ Lanjut rekam' : '⏸ Jeda rekam') : null,
+      o.replay.active ? h('button', { class: 'chip act', onclick: () => ocmd({ a: 'replaySave' }) }, '💾 Simpan replay') : null);
+
+    const sources = o.items.length ? [h('div', { class: 'lbl' }, `Source · ${o.program}`), h('div', { class: 'card' }, o.items.map((it) =>
+      h('div', { class: 'mr solo' + (it.enabled ? '' : ' dim') },
+        h('button', { class: 'mb' + (it.enabled ? '' : ' off'), html: it.enabled ? ICON.eye : ICON.eyeOff, onclick: () => ocmd({ a: 'item', id: it.id }) }),
+        h('span', { class: 'n' }, it.name))))] : [];
+
+    const trans = o.studio ? h('button', { class: 'trans', onclick: () => ocmd({ a: 'transition' }) }, 'Transisi ➜ ' + (o.preview || '')) : null;
+    const stats = h('div', { class: 'ostats' }, statsText(o));
+    // Portrait: one column (the .col wrappers are display:contents).
+    // Landscape: scenes on the left, controls on the right.
+    if (isLand()) {
+      box.append(h('div', { class: 'col' }, h('div', { class: 'lbl' }, 'Scene'), scenes, trans, stats),
+        h('div', { class: 'col' }, hero, o.inputs.length ? h('div', { class: 'lbl' }, 'Audio') : null, o.inputs.length ? mixer : null, chips, ...sources));
+    } else {
+      box.append(h('div', { class: 'col' }, hero, h('div', { class: 'lbl' }, 'Scene'), scenes, trans,
+        o.inputs.length ? h('div', { class: 'lbl' }, 'Audio') : null, o.inputs.length ? mixer : null, chips, ...sources, stats));
     }
-    box.append(h('div', { class: 'oh' }, h('span', {}, `Source di "${o.program}"`)));
-    for (const it of o.items) {
-      box.append(h('div', { class: 'orow' + (it.enabled ? '' : ' dim') }, h('button', { class: 'ico' + (it.enabled ? '' : ' off'), onclick: () => ocmd({ a: 'item', id: it.id }) }, it.enabled ? '👁' : '🚫'), h('span', { class: 'n' }, it.name)));
-    }
-    box.append(h('div', { class: 'ostats' }, statsText(o)));
   }
+
   // ---- Deck ----------------------------------------------------------------
   function dctx() { return { sounds: lib.sounds, pages: deck.pages, obs, sys, discord, playing: new Set(playing.keys()) }; }
   function curPage() { return deck.pages.find((p) => p.id === deckPageId) || deck.pages[0]; }
   function renderDeck() {
     if (view !== 'deck') return;
+    renderTop();
     const pg = curPage();
-    const nav = $('#dpages'); nav.innerHTML = '';
-    if (deck.pages.length > 1) for (const p of deck.pages) {
-      nav.append(h('button', { class: p === pg ? 'on' : '', onclick: () => { deckPageId = p.id; localStorage.setItem('sbs_dpage', p.id); renderDeck(); } }, p.name));
-    }
-    nav.classList.toggle('hidden', deck.pages.length <= 1);
     const grid = $('#dgrid'); grid.innerHTML = '';
     if (!pg || !pg.buttons.length) {
-      grid.style.removeProperty('--cols');
-      grid.append(h('div', { class: 'dempty', style: 'grid-column:1/-1' }, 'Deck masih kosong. Tambahkan tombol di app PC: tab 🎛️ Deck → ＋ Tombol atau ⚡ Isi otomatis.'));
+      grid.parentElement.classList.add('hidden');
+      if (!$('#deckView .dempty')) $('#deckView').append(h('div', { class: 'dempty' }, h('b', {}, 'Deck masih kosong'), 'Tambahkan tombol di app PC: tab Deck → ＋ Tombol atau ⚡ Isi otomatis.'));
       return;
     }
-    const cols = innerWidth < 480 ? Math.min(pg.cols, 5) : pg.cols;
-    grid.style.setProperty('--cols', cols);
+    grid.parentElement.classList.remove('hidden');
+    const empty = $('#deckView .dempty'); if (empty) empty.remove();
     const ctx = dctx();
     for (const b of pg.buttons) {
       const node = SBDeck.render(b, ctx);
-      node.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
+      node._down = () => {
         const ask = SBDeck.needsConfirm(b, dctx());
-        if (ask && !confirm(ask)) return;
-        node.classList.add('down');
-        if (navigator.vibrate) navigator.vibrate(15);
+        node._asked = '';
+        if (ask && !confirm(ask)) { node._asked = 'no'; return; }
+        buzz(15);
         send({ t: 'deckDown', id: b.id });
         const jump = SBDeck.pageJump(b);
-        if (jump && deck.pages.some((p) => p.id === jump)) { deckPageId = jump; localStorage.setItem('sbs_dpage', jump); setTimeout(renderDeck, 120); }
-        if (ask) { node.classList.remove('down'); send({ t: 'deckUp', id: b.id }); }
-      });
-      const up = () => { if (!node.classList.contains('down')) return; node.classList.remove('down'); send({ t: 'deckUp', id: b.id }); };
-      node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up); node.addEventListener('pointerleave', up);
-      node.addEventListener('contextmenu', (e) => e.preventDefault());
+        if (jump && deck.pages.some((p) => p.id === jump)) { const i = deck.pages.findIndex((p) => p.id === pg.id), j = deck.pages.findIndex((p) => p.id === jump); setTimeout(() => gotoPage(jump, j >= i ? 1 : -1), 120); }
+        if (ask) { send({ t: 'deckUp', id: b.id }); node._asked = 'done'; }
+      };
+      node._up = () => { if (!node._asked) send({ t: 'deckUp', id: b.id }); };
       grid.append(node);
     }
+    fitDeck();
+  }
+  // Size the keys so the whole page fits the screen. Landscape keeps the PC
+  // layout (page columns); portrait may use fewer columns (same order) when
+  // that gives bigger keys.
+  function fitDeck() {
+    const pg = curPage(), grid = $('#dgrid'), box = $('#deckView');
+    if (view !== 'deck' || !pg || !pg.buttons.length) return;
+    const land = isLand(), cs = getComputedStyle(box), gap = land ? 9 : 10, bez = land ? 26 : 0;
+    const W = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - bez;
+    const H = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - bez;
+    if (W <= 0 || H <= 0) return;
+    const n = pg.buttons.length, maxC = Math.max(1, Math.min(pg.cols || 5, n));
+    const size = (c) => { const r = Math.ceil(n / c); return Math.min((W - (c - 1) * gap) / c, (H - (r - 1) * gap) / r); };
+    let cols = maxC, best = size(maxC);
+    if (!land || best < 56) for (let c = 1; c < maxC; c++) { const s = size(c); if (s > best + 1) { cols = c; best = s; } }
+    best = Math.floor(Math.max(52, Math.min(best, 180)));
+    grid.style.setProperty('--cols', cols);
+    grid.style.setProperty('--gap', gap + 'px');
+    grid.style.width = cols * best + (cols - 1) * gap + 'px';
   }
   function deckState() {
     if (view !== 'deck') return;
@@ -360,9 +563,25 @@
       if (node) SBDeck.update(node, b, ctx);
     }
   }
-  addEventListener('resize', () => renderDeck());
-  for (const b of document.querySelectorAll('#mode button')) b.onclick = () => setView(b.dataset.m);
-  setView(view);
+
+  function setView(v) {
+    view = v; localStorage.setItem('sbs_view', v);
+    for (const b of document.querySelectorAll('#mode button[data-m]')) b.classList.toggle('on', b.dataset.m === v);
+    $('#soundView').classList.toggle('hidden', v !== 'sound');
+    $('#deckView').classList.toggle('hidden', v !== 'deck');
+    $('#obs').classList.toggle('hidden', v !== 'obs');
+    renderTop();
+    if (v === 'deck') renderDeck();
+    if (v === 'sound') fitSound();
+    obsShape = ''; renderObs();
+  }
+  let lastLand = isLand();
+  new ResizeObserver(() => {
+    fitDeck(); fitSound(); pillsOvf();
+    if (isLand() !== lastLand) { lastLand = isLand(); obsShape = ''; renderObs(); }
+  }).observe($('#app'));
+  for (const b of document.querySelectorAll('#mode button[data-m]')) b.onclick = () => setView(b.dataset.m);
+  setView(['deck', 'sound', 'obs'].includes(view) ? view : 'deck');
 
   if (!pin && !['localhost', '127.0.0.1'].includes(location.hostname)) $('#pinBox').classList.remove('hidden');
   else connect();
