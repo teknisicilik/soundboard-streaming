@@ -69,6 +69,8 @@ svg.ico { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; s
 .btn.ghost:hover { background: var(--panel2); color: var(--text); }
 .btn.danger { background: transparent; border-color: #4a2125; color: #ff8a8a; }
 .btn.danger:hover { background: #2a1517; }
+.btn.danger.solid { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
+.btn.danger.solid:hover { background: #d92c2c; }
 .btn.small { padding: 4px 10px; font-size: 12.5px; border-radius: 7px; }
 .btn.icon { padding: 7px; color: var(--muted); background: transparent; border-color: transparent; }
 .btn.icon:hover { color: var(--text); background: var(--panel2); }
@@ -160,9 +162,9 @@ input[type="range"] { accent-color: var(--accent); cursor: pointer; }
 body.sorting, body.sorting * { cursor: grabbing !important; }
 .tabs .bdot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
 .tabs .bcount { font: 11px var(--mono); color: var(--dim); }
-.tabs .bedit { display: none; background: none; border: none; color: var(--muted); padding: 0 0 0 2px; font-size: 12px; cursor: pointer; }
+.tabs .bedit { display: none; background: none; border: none; color: var(--muted); padding: 0 2px; margin-left: 2px; border-radius: 4px; font-size: 13px; line-height: 1; cursor: pointer; }
 .tabs li.active:hover .bedit { display: inline; }
-.tabs .bedit:hover { color: var(--text); }
+.tabs .bedit:hover { color: var(--text); background: var(--panel3); }
 .tabs input { width: 120px; background: var(--bg); border: 1px solid var(--accent); border-radius: 5px; padding: 1px 6px; }
 .tab-add {
   width: 28px; height: 28px; flex-shrink: 0; border-radius: 7px; border: 1px dashed var(--line2);
@@ -425,3 +427,32 @@ input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px;
 .pick:active { transform: scale(.98); }
 .pick .pi { font-size: 20px; line-height: 1; flex-shrink: 0; }
 .pick .pl { font-size: 12.5px; line-height: 1.2; color: var(--text); }
+
+/* right-click menu (bank / deck page tabs) */
+.ctx-menu {
+  position: fixed; z-index: 60; min-width: 190px; padding: 5px; border-radius: 9px;
+  background: var(--panel2); border: 1px solid var(--line2); box-shadow: 0 14px 34px rgba(0, 0, 0, .55);
+  animation: ctxin .1s ease-out; transform-origin: top left;
+}
+@keyframes ctxin { from { opacity: 0; transform: scale(.97); } }
+.ctx-item {
+  display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border: none; border-radius: 6px;
+  background: none; color: var(--text); font-size: 13px; text-align: left; cursor: pointer;
+}
+.ctx-item .ci { width: 16px; text-align: center; color: var(--muted); }
+.ctx-item .cl { flex: 1; }
+.ctx-item .ch { font-size: 11px; color: var(--dim); }
+.ctx-item:hover:not(:disabled), .ctx-item:focus-visible { background: var(--panel3); outline: none; }
+.ctx-item.danger { color: #ff8a8a; }
+.ctx-item.danger .ci { color: inherit; }
+.ctx-item.danger:hover:not(:disabled), .ctx-item.danger:focus-visible { background: #3a1a1d; color: #ffb0b0; }
+.ctx-item:disabled { opacity: .45; cursor: default; }
+.ctx-sep { height: 1px; margin: 4px 6px; background: var(--line2); }
+
+/* yes/no dialog */
+.modal.ask { z-index: 70; }
+.modal.ask .dialog { width: 380px; }
+.modal.ask .dialog-body { padding: 20px 22px 8px; }
+.modal.ask h3 { margin: 0 0 8px; font: 600 16px var(--display); letter-spacing: .01em; overflow-wrap: anywhere; }
+.modal.ask p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.modal.ask .dialog-foot { border-top: none; padding: 16px 22px 18px; }

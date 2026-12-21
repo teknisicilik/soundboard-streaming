@@ -66,23 +66,43 @@ function renderPages() {
   for (const p of deckData().pages) {
     const li = el('li', { class: cur && p.id === cur.id ? 'active' : '', 'data-id': p.id },
       el('span', { class: 'bname' }, p.name),
-      el('button', { class: 'bedit', title: 'Ubah nama / hapus halaman', onclick: (e) => { e.stopPropagation(); pageMenu(p); } }, '✎'));
-    li.title = `${p.buttons.length} tombol · klik dua kali untuk ganti nama`;
+      el('button', { class: 'bedit', title: 'Ganti nama / hapus halaman', onclick: (e) => {
+        e.stopPropagation();
+        const r = e.currentTarget.getBoundingClientRect();
+        pageMenu(p, li, r.left, r.bottom + 4);
+      } }, '⋯'));
+    li.title = `${p.buttons.length} tombol · klik kanan untuk ganti nama / hapus`;
     li.addEventListener('click', () => selectPage(p.id));
-    li.addEventListener('dblclick', () => pageMenu(p));
+    li.addEventListener('dblclick', () => renamePage(p, li));
+    li.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      pageMenu(p, li, e.clientX, e.clientY);
+    });
     ul.append(li);
   }
 }
 
-function pageMenu(p) {
-  const choice = prompt(`Halaman "${p.name}"\n\nKetik nama baru untuk mengganti nama,\natau ketik HAPUS untuk menghapus halaman beserta tombolnya.`, p.name);
-  if (choice == null) return;
-  if (choice.trim().toUpperCase() === 'HAPUS') {
-    if (deckData().pages.length <= 1) return toast('Minimal harus ada satu halaman', true);
-    sb.mutate('deletePage', p.id);
-    return;
-  }
-  if (choice.trim()) sb.mutate('updatePage', p.id, { name: choice.trim() });
+function renamePage(p, li) {
+  inlineRename(li, p.name, (name) => sb.mutate('updatePage', p.id, { name }), renderPages);
+}
+
+function pageMenu(p, li, x, y) {
+  const only = deckData().pages.length <= 1;
+  ctxMenu(x, y, [
+    { icon: '✎', label: 'Ganti nama', run: () => renamePage(p, li) },
+    '-',
+    { icon: '🗑', label: 'Hapus halaman', danger: true, disabled: only, hint: only ? 'satu-satunya halaman' : '', run: () => deletePage(p) },
+  ]);
+}
+
+async function deletePage(p) {
+  const n = p.buttons.length;
+  const ok = await askConfirm({
+    title: `Hapus halaman "${p.name}"?`,
+    text: n ? `${n} tombol di halaman ini ikut terhapus. Ini tidak bisa dibatalkan.` : 'Halaman ini kosong.',
+    ok: 'Hapus halaman',
+  });
+  if (ok && await sb.mutate('deletePage', p.id)) toast(`Halaman "${p.name}" dihapus`);
 }
 
 // ---------------------------------------------------------------------------
@@ -307,7 +327,7 @@ function keysInput(a, onChange) {
 }
 
 let startApps = null; // Start Menu apps, loaded once per session
-function openPicker(a, save) {
+function openTargetInput(a, save) {
   const input = el('input', { value: a.target || '', placeholder: 'atau ketik path / https://…' });
   input.addEventListener('change', () => { a.target = input.value.trim(); a.name = ''; save(); });
   const apps = el('select', { title: 'Aplikasi dari Start Menu' }, el('option', { value: '' }, '🚀 Pilih aplikasi…'));
@@ -421,7 +441,7 @@ function renderActions(btn) {
         break;
       }
       case 'keys': p.append(keysInput(a, setF('keys'))); break;
-      case 'open': p.append(...openPicker(a, save)); break;
+      case 'open': p.append(...openTargetInput(a, save)); break;
       case 'discordVoice':
         p.append(discordChannelSelect(a, (id, name) => { a.channel = id; a.name = name; save(); }));
         break;

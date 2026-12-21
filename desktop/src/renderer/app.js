@@ -76,6 +76,111 @@ function toast(msg, err) {
   setTimeout(() => t.remove(), err ? 6000 : 3500);
 }
 
+// ---------------------------------------------------------------------------
+// right-click menu, confirm dialog, rename-in-place (used by banks and deck pages)
+let ctxClose = null;
+function closeCtxMenu() {
+  if (!ctxClose) return;
+  const f = ctxClose;
+  ctxClose = null;
+  f();
+}
+
+/** items: [{ icon, label, hint, danger, disabled, run }] or '-' for a divider. */
+function ctxMenu(x, y, items) {
+  closeCtxMenu();
+  const m = el('div', { class: 'ctx-menu', role: 'menu' });
+  for (const it of items) {
+    if (it === '-') { m.append(el('div', { class: 'ctx-sep' })); continue; }
+    m.append(el('button', {
+      class: 'ctx-item' + (it.danger ? ' danger' : ''), type: 'button', role: 'menuitem', disabled: !!it.disabled,
+      onclick: () => { closeCtxMenu(); it.run(); },
+    }, el('span', { class: 'ci' }, it.icon || ''), el('span', { class: 'cl' }, it.label), it.hint ? el('span', { class: 'ch' }, it.hint) : null));
+  }
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
+  m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  const btns = [...m.querySelectorAll('.ctx-item:not([disabled])')];
+  const outside = (e) => { if (!m.contains(e.target)) closeCtxMenu(); };
+  const key = (e) => {
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeCtxMenu();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const i = btns.indexOf(document.activeElement);
+      const n = btns.length;
+      if (n) btns[(i + (e.key === 'ArrowDown' ? 1 : n - 1 + (i < 0 ? 1 : 0))) % n].focus();
+    }
+  };
+  window.addEventListener('pointerdown', outside, true);
+  window.addEventListener('keydown', key, true);
+  window.addEventListener('wheel', closeCtxMenu, true);
+  window.addEventListener('blur', closeCtxMenu);
+  window.addEventListener('resize', closeCtxMenu);
+  ctxClose = () => {
+    m.remove();
+    window.removeEventListener('pointerdown', outside, true);
+    window.removeEventListener('keydown', key, true);
+    window.removeEventListener('wheel', closeCtxMenu, true);
+    window.removeEventListener('blur', closeCtxMenu);
+    window.removeEventListener('resize', closeCtxMenu);
+  };
+}
+
+/** Small yes/no dialog. Resolves true only when the confirm button is used. */
+function askConfirm({ title, text, ok = 'Hapus' }) {
+  return new Promise((resolve) => {
+    const no = el('button', { class: 'btn', type: 'button' }, 'Batal');
+    const yes = el('button', { class: 'btn danger solid', type: 'button' }, ok);
+    const m = el('div', { class: 'modal ask' },
+      el('div', { class: 'dialog narrow', role: 'alertdialog', 'aria-label': title },
+        el('div', { class: 'dialog-body' }, el('h3', {}, title), el('p', {}, text)),
+        el('div', { class: 'dialog-foot' }, el('div', { class: 'spacer' }), no, yes)));
+    const done = (v) => {
+      window.removeEventListener('keydown', key, true);
+      m.remove();
+      resolve(v);
+    };
+    const key = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
+    };
+    no.addEventListener('click', () => done(false));
+    yes.addEventListener('click', () => done(true));
+    m.addEventListener('pointerdown', (e) => { if (e.target === m) done(false); });
+    window.addEventListener('keydown', key, true);
+    document.body.append(m);
+    no.focus();
+  });
+}
+
+/** Swaps a tab's name for a text field. Enter/blur saves, Esc cancels. */
+function inlineRename(li, value, save, cancel) {
+  const name = li.querySelector('.bname');
+  if (!name) return;
+  const input = el('input', { value, maxlength: 40, 'aria-label': 'Nama baru' });
+  name.replaceWith(input);
+  input.focus();
+  input.select();
+  let finished = false;
+  const done = (ok) => {
+    if (finished) return;
+    finished = true;
+    const v = input.value.trim();
+    if (ok && v && v !== value) save(v);
+    else cancel();
+  };
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter') done(true);
+    if (e.key === 'Escape') done(false);
+  });
+  input.addEventListener('blur', () => done(true));
+  for (const t of ['click', 'dblclick', 'contextmenu']) input.addEventListener(t, (e) => e.stopPropagation());
+}
+
 function fmtTime(sec) {
   sec = Math.max(0, sec || 0);
   if (sec < 10) return sec.toFixed(1) + 's';
@@ -175,11 +280,19 @@ function renderBanks() {
     const li = el('li', { class: b.id === bank.id && !state.search ? 'active' : '', 'data-id': b.id },
       el('span', { class: 'bdot', style: `background:${b.color}` }),
       el('span', { class: 'bname' }, b.name),
-      el('button', { class: 'bedit', title: 'Ubah nama / hapus bank', onclick: (e) => { e.stopPropagation(); bankMenu(b, li); } }, '✎'),
+      el('button', { class: 'bedit', title: 'Ganti nama / hapus bank', onclick: (e) => {
+        e.stopPropagation();
+        const r = e.currentTarget.getBoundingClientRect();
+        bankMenu(b, li, r.left, r.bottom + 4);
+      } }, '⋯'),
     );
-    li.title = `${count} sound · klik dua kali untuk ganti nama`;
+    li.title = `${count} sound · klik kanan untuk ganti nama / hapus`;
     li.addEventListener('click', () => selectBank(b.id));
     li.addEventListener('dblclick', () => renameBank(b, li));
+    li.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      bankMenu(b, li, e.clientX, e.clientY);
+    });
     // drop pads onto banks to move them
     li.addEventListener('dragover', (e) => {
       if (e.dataTransfer.types.includes('Files')) {
@@ -210,31 +323,26 @@ function selectBank(id) {
 }
 
 function renameBank(b, li) {
-  const input = el('input', { value: b.name, maxlength: 40 });
-  const name = li.querySelector('.bname');
-  name.replaceWith(input);
-  input.focus();
-  input.select();
-  const done = (save) => {
-    if (save && input.value.trim()) sb.mutate('updateBank', b.id, { name: input.value.trim() });
-    else renderBanks();
-  };
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') done(true);
-    if (e.key === 'Escape') done(false);
-  });
-  input.addEventListener('blur', () => done(true));
+  inlineRename(li, b.name, (name) => sb.mutate('updateBank', b.id, { name }), renderBanks);
 }
 
-function bankMenu(b, li) {
-  const choice = prompt(`Bank "${b.name}"\n\nKetik nama baru untuk mengganti nama,\natau ketik HAPUS untuk menghapus bank beserta semua sound-nya.`, b.name);
-  if (choice == null) return;
-  if (choice.trim().toUpperCase() === 'HAPUS') {
-    if (state.lib.banks.length <= 1) return toast('Minimal harus ada satu bank', true);
-    sb.mutate('deleteBank', b.id);
-    return;
-  }
-  if (choice.trim()) sb.mutate('updateBank', b.id, { name: choice.trim() });
+function bankMenu(b, li, x, y) {
+  const only = state.lib.banks.length <= 1;
+  ctxMenu(x, y, [
+    { icon: '✎', label: 'Ganti nama', run: () => renameBank(b, li) },
+    '-',
+    { icon: '🗑', label: 'Hapus bank', danger: true, disabled: only, hint: only ? 'satu-satunya bank' : '', run: () => deleteBank(b) },
+  ]);
+}
+
+async function deleteBank(b) {
+  const n = state.lib.sounds.filter((s) => s.bankId === b.id).length;
+  const ok = await askConfirm({
+    title: `Hapus bank "${b.name}"?`,
+    text: n ? `${n} sound di bank ini ikut terhapus dari soundboard. Ini tidak bisa dibatalkan.` : 'Bank ini kosong.',
+    ok: 'Hapus bank',
+  });
+  if (ok && await sb.mutate('deleteBank', b.id)) toast(`Bank "${b.name}" dihapus`);
 }
 
 // ---------------------------------------------------------------------------
