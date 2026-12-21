@@ -99,3 +99,9 @@ Status: `[x]` selesai · `[ ]` belum
 - [x] Decode symphonia (mp3/wav/ogg/flac/m4a) → 48 kHz stereo di RAM; Opus/webm lewat decoder webview
 - [x] Dual output WASAPI (Monitor + Stream), ikut device default Windows, mic passthrough ke Stream
 - [x] Mode restart/overlap/toggle/loop/hold, trim, fade, normalisasi — sama seperti engine lama
+
+## 11. v2.0.5 — Remote web baru, drag halus, menu halaman
+- [x] Remote web: satu baris atas, tab bawah (portrait) / rail kiri (landscape), deck pas layar, swipe ganti halaman, panel OBS baru
+- [x] App PC: drag tombol deck & pad berbasis pointer (klik = tekan, geser = pindah), animasi, drop ke tab halaman/bank, Esc batal
+- [x] Klik kanan halaman deck / bank: Ganti nama, Hapus (dengan konfirmasi)
+- [x] Perbaiki editor aksi "Buka aplikasi / file / link" (bentrok nama fungsi openPicker)
